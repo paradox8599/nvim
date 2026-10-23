@@ -11,7 +11,7 @@ return {
       large_buf = { size = 1024 * 256, lines = 10000 }, -- set global limits for large files for disabling features like treesitter
       autopairs = true, -- enable autopairs at start
       cmp = true, -- enable completion at start
-      diagnostics = { virtual_text = true, virtual_lines = false }, -- diagnostic settings on startup
+      diagnostics = true, -- enable diagnostics at startup
       highlighturl = true, -- highlight URLs at start
       notifications = true, -- enable notifications at start
       resession_enabled = true,
@@ -28,7 +28,8 @@ return {
     },
     -- Diagnostics configuration (for vim.diagnostics.config({...})) when diagnostics are on
     diagnostics = {
-      virtual_text = true,
+      virtual_text = false,
+      virtual_lines = false,
       underline = true,
     },
     -- vim options can be configured here
@@ -69,6 +70,10 @@ return {
         ["<Leader>y"] = { '"+y', desc = "Yank to system clipboard" },
         ["<Leader>k"] = { "<cmd>b#<cr>", desc = "Last buffer" },
         ["<Leader>lc"] = { "<cmd>lsp restart<cr>", desc = "Restart LSP" },
+        ["<Leader>uv"] = {
+          function() require("tiny-inline-diagnostic").toggle() end,
+          desc = "Toggle inline diagnostics",
+        },
 
         -- navigate buffer tabs
         ["<tab>"] = { function() require("astrocore.buffer").nav(vim.v.count1) end, desc = "Next buffer" },
@@ -87,9 +92,6 @@ return {
         },
 
         ["gr"] = { vim.lsp.buf.references, desc = "references" },
-        ["gra"] = false,
-        ["grr"] = false,
-        ["grn"] = false,
 
         -- tables with just a `desc` key will be registered with which-key if it's installed
         -- this is useful for naming menus
