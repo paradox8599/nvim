@@ -10,16 +10,15 @@ return {
       keymap = {
         preset = "none",
         ["<CR>"] = {},
-        ["<Enter>"] = {},
-        ["<C-space>"] = { "show", "show_documentation", "hide_documentation" },
+        ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
         ["<C-x>"] = { "show_documentation", "hide_documentation" },
         ["<C-e>"] = { "hide" },
         ["<C-y>"] = { "select_and_accept" },
 
         ["<Up>"] = { "select_prev", "fallback" },
         ["<Down>"] = { "select_next", "fallback" },
-        ["<C-p>"] = { "show", "select_prev", "fallback_to_mappings" },
-        ["<C-n>"] = { "show", "select_next", "fallback_to_mappings" },
+        ["<C-P>"] = { "show", "select_prev", "fallback_to_mappings" },
+        ["<C-N>"] = { "show", "select_next", "fallback_to_mappings" },
 
         ["<C-b>"] = { "scroll_documentation_up", "fallback" },
         ["<C-f>"] = { "scroll_documentation_down", "fallback" },
@@ -27,8 +26,8 @@ return {
         ["<Tab>"] = { "snippet_forward", "fallback" },
         ["<S-Tab>"] = { "snippet_backward", "fallback" },
 
-        ["<C-k>"] = { "show_signature", "hide_signature", "fallback" },
-        ["<C-j>"] = { "fallback_to_mappings" },
+        ["<C-K>"] = { "show_signature", "hide_signature", "fallback" },
+        ["<C-J>"] = { "fallback_to_mappings" },
       },
 
       cmdline = {
