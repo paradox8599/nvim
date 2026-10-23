@@ -1,5 +1,4 @@
-local os = require "lib.os_detect"
-
+---@type LazySpec
 return {
   "mbbill/undotree",
   keys = {
@@ -9,12 +8,4 @@ return {
       desc = "[U]ndo tree toggle",
     },
   },
-  config = function()
-    if os.is_win then
-      vim.opt.undodir = os.getenv "UserProfile" .. "/.vim/undodir"
-    else
-      vim.opt.undodir = os.getenv "HOME" .. "/.vim/undodir"
-    end
-    vim.opt.undofile = true
-  end,
 }
