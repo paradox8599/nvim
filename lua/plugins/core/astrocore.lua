@@ -14,7 +14,6 @@ return {
       diagnostics = true, -- enable diagnostics at startup
       highlighturl = true, -- highlight URLs at start
       notifications = true, -- enable notifications at start
-      resession_enabled = true,
     },
     autocmds = {
       wrap_markdown_text = {
