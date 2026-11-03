@@ -11,21 +11,18 @@ return {
       preset = "modern",
       options = {
         -- Show the source of the diagnostic.
-        show_source = false,
+        show_source = { enabled = false, if_many = false },
 
         -- Use your defined signs in the diagnostic config table.
         use_icons_from_diagnostic = true,
 
         -- Add messages to the diagnostic when multilines is enabled
-        add_messages = true,
+        add_messages = { messages = true, display_count = false, use_max_severity = false, show_multiple_glyphs = true },
 
         throttle = 0,
 
         -- The minimum length of the message, otherwise it will be on a new line.
         softwrap = 30,
-
-        -- If multiple diagnostics are under the cursor, display all of them.
-        multiple_diag_under_cursor = true,
 
         multilines = { enabled = true, always_show = true },
 
