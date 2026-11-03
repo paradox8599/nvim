@@ -109,6 +109,7 @@ Do not push.
 
   opts = {
     bigfile = { notify = true, size = 1 * 1024 * 1024 },
+    dim = { enabled = true }, -- dim inactive windows (replaces vimade)
     explorer = {
       enabled = true,
       replace_netrw = true, -- replaces netrw like neo-tree did
