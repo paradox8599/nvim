@@ -109,6 +109,30 @@ Do not push.
 
   opts = {
     bigfile = { notify = true, size = 1 * 1024 * 1024 },
+    explorer = {
+      enabled = true,
+      replace_netrw = true, -- replaces netrw like neo-tree did
+      trash = true, -- use system trash when deleting
+    },
+    picker = {
+      sources = {
+        explorer = {
+          -- Feature .env files in the explorer (was neo-tree always_show)
+          include = {
+            ".env",
+            ".env.production",
+            ".env.development",
+            ".env.prod",
+            ".env.dev",
+            ".env.staging",
+            ".env.preview",
+            ".env.local",
+            ".env.example",
+            ".env.test",
+          },
+        },
+      },
+    },
     git = { enabled = true },
     lazygit = { enabled = true },
     quickfile = { enabled = true },

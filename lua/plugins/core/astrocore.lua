@@ -69,6 +69,20 @@ return {
         ["<Leader>p"] = { '"_dP', desc = "Paste without yank" },
         ["<Leader>y"] = { '"+y', desc = "Yank to system clipboard" },
         ["<Leader>k"] = { "<cmd>b#<cr>", desc = "Last buffer" },
+        ["<Leader>e"] = {
+          function() require("snacks.picker").explorer() end,
+          desc = "Toggle Explorer",
+        },
+        ["<Leader>o"] = {
+          function()
+            if vim.bo.filetype == "snacks_picker_list" then
+              vim.cmd.wincmd "p"
+            else
+              require("snacks.picker").explorer { focus = "list" }
+            end
+          end,
+          desc = "Toggle Explorer Focus",
+        },
         ["<Leader>lc"] = { "<cmd>lsp restart<cr>", desc = "Restart LSP" },
         ["<Leader>uv"] = {
           function() require("tiny-inline-diagnostic").toggle() end,

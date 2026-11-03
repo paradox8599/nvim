@@ -8,7 +8,7 @@ return {
   opts = {
     disabled_filetypes = {
       "alpha",
-      "neo-tree",
+      "snacks_picker_list",
       "ministarter",
       "help",
       "text",
