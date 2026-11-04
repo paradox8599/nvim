@@ -4,6 +4,11 @@ return {
   {
     "saghen/blink.cmp",
 
+    -- Pin to 1.x: v1.10.2 is the final 1.x release; main branch is active
+    -- breaking development for 2.0 (requires blink.lib, config migration).
+    -- Remove this pin deliberately, with a config migration per UPGRADE.md.
+    version = "1.*",
+
     build = "cargo build --release",
 
     opts = {
