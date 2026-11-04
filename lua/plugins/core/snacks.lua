@@ -110,36 +110,6 @@ Do not push.
   opts = {
     bigfile = { notify = true, size = 1 * 1024 * 1024 },
     dim = { enabled = true }, -- dim inactive windows (replaces vimade)
-    explorer = {
-      enabled = true,
-      replace_netrw = true, -- replaces netrw like neo-tree did
-      trash = true, -- use system trash when deleting
-    },
-    picker = {
-      sources = {
-        explorer = {
-          -- Feature .env files in the explorer (was neo-tree always_show)
-          include = {
-            ".env",
-            ".env.production",
-            ".env.development",
-            ".env.prod",
-            ".env.dev",
-            ".env.staging",
-            ".env.preview",
-            ".env.local",
-            ".env.example",
-            ".env.test",
-          },
-          -- <C-q> sends the whole tree into the quickfix window (useless
-          -- here, easy to hit by accident and hard to close)
-          win = {
-            input = { keys = { ["<c-q>"] = false } },
-            list = { keys = { ["<c-q>"] = false } },
-          },
-        },
-      },
-    },
     git = { enabled = true },
     lazygit = { enabled = true },
     quickfile = { enabled = true },
