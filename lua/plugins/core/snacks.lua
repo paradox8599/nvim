@@ -131,6 +131,12 @@ Do not push.
             ".env.example",
             ".env.test",
           },
+          -- <C-q> sends the whole tree into the quickfix window (useless
+          -- here, easy to hit by accident and hard to close)
+          win = {
+            input = { keys = { ["<c-q>"] = false } },
+            list = { keys = { ["<c-q>"] = false } },
+          },
         },
       },
     },
