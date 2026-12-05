@@ -4,6 +4,10 @@ return {
   tag = "v2.1.1-final",
   config = function() end,
   keys = {
+    { "<C-h>", function() require("smart-splits").move_cursor_left() end, desc = "Focus split left" },
+    { "<C-j>", function() require("smart-splits").move_cursor_down() end, desc = "Focus split down" },
+    { "<C-k>", function() require("smart-splits").move_cursor_up() end, desc = "Focus split up" },
+    { "<C-l>", function() require("smart-splits").move_cursor_right() end, desc = "Focus split right" },
     { "<A-h>", function() require("smart-splits").resize_left() end, desc = "Resize left" },
     { "<A-j>", function() require("smart-splits").resize_down() end, desc = "Resize down" },
     { "<A-k>", function() require("smart-splits").resize_up() end, desc = "Resize up" },
