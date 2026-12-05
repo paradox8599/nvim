@@ -1,5 +1,7 @@
+---@type LazySpec
 return {
   "mrjones2014/smart-splits.nvim",
+  tag = "v2.1.1-final",
   config = function() end,
   keys = {
     { "<A-h>", function() require("smart-splits").resize_left() end, desc = "Resize left" },
