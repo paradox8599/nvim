@@ -1,22 +1,10 @@
-vim.opt.number = true
-vim.opt.relativenumber = true
-vim.opt.signcolumn = "yes"
-vim.opt.laststatus = 3
-vim.opt.scrolloff = 8
-vim.opt.splitbelow = true
-vim.opt.splitright = true
+-- Neovim 启动入口。先加载基础设置，再接入外部工具。
 
-vim.opt.linebreak = true
-vim.opt.breakindent = true
-vim.opt.list = true
-vim.opt.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
+-- 设置窗口、显示、搜索、缩进和文件读写行为。
+require "config.options"
 
-vim.opt.ignorecase = true
-vim.opt.smartcase = true
+-- 先定义快捷键前缀，并在 Ctrl-L 被重新映射前保存它的原生行为。
+require "config.keymaps"
 
-vim.opt.expandtab = true
-vim.opt.tabstop = 2
-vim.opt.shiftwidth = 0
-
-vim.opt.undofile = true
-vim.opt.confirm = true
+-- 让 Ctrl-h/j/k/l 在 Neovim 分屏和 Herdr 面板之间移动。
+require "integrations.herdr"
