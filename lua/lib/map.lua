@@ -4,6 +4,4 @@
 ---@param lhs string
 ---@param rhs string|function
 ---@param desc string
-return function(mode, lhs, rhs, desc)
-  vim.keymap.set(mode, lhs, rhs, { desc = desc })
-end
+return function(mode, lhs, rhs, desc) vim.keymap.set(mode, lhs, rhs, { desc = desc }) end

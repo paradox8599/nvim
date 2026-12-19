@@ -18,7 +18,9 @@ local function focus(key, direction)
   if vim.fn.executable(bin) == 0 then return end
 
   -- 从当前面板向指定方向移动，最外侧不环绕。设置 300 毫秒超时，避免长时间等待。
-  vim.system({ bin, "pane", "focus", "--pane", pane, "--direction", direction }, { timeout = 300 }):wait()
+  vim
+    .system({ bin, "pane", "focus", "--pane", pane, "--direction", direction }, { timeout = 300 })
+    :wait()
 end
 
 -- 普通模式下用 Ctrl-h/j/k/l 向左、下、上、右移动焦点。

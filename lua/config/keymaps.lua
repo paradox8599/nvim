@@ -25,7 +25,7 @@ map("n", "<C-q>", "<Cmd>confirm qall<CR>", "Quit Neovim")
 -- 普通模式下 J 合并行后光标留在原处，支持 3J 等次数前缀，不占用书签。
 map("n", "J", function()
   local cursor = vim.api.nvim_win_get_cursor(0)
-  vim.cmd.normal({ args = { vim.v.count1 .. "J" }, bang = true })
+  vim.cmd.normal { args = { vim.v.count1 .. "J" }, bang = true }
   vim.api.nvim_win_set_cursor(0, cursor)
 end, "Join lines and keep cursor position")
 
@@ -33,7 +33,7 @@ end, "Join lines and keep cursor position")
 map("n", "@", function()
   local reg = vim.fn.reg_recorded()
   if reg == "" then return end
-  vim.cmd.normal({ args = { vim.v.count1 .. "@" .. reg }, bang = true })
+  vim.cmd.normal { args = { vim.v.count1 .. "@" .. reg }, bang = true }
 end, "Replay last recorded macro")
 
 -- Space @ 保留原生回放入口：Space @a 指定宏，Space @@ 重复上次回放。

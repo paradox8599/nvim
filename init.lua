@@ -11,3 +11,6 @@ require "config.buffers"
 
 -- 让 Ctrl-h/j/k/l 在 Neovim 分屏和 Herdr 面板之间移动。
 require "integrations.herdr"
+
+-- 用内置 vim.pack 管理编辑插件。
+require "plugins.editing"
