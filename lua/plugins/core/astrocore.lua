@@ -15,6 +15,10 @@ return {
       highlighturl = true, -- highlight URLs at start
       notifications = true, -- enable notifications at start
     },
+    filetypes = {
+      -- Dockerfile.dockerignore would otherwise match Neovim's Dockerfile.* rule.
+      extension = { dockerignore = "gitignore" },
+    },
     autocmds = {
       wrap_markdown_text = {
         {
