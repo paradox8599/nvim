@@ -1,8 +1,9 @@
 -- 顶部文件栏：只显示 Tab 和 Shift-Tab 能切换到的缓冲区。
 
+local icons = require "plugins.icons"
 local M = {}
 
--- 左键点击文件名，与键盘切换一样在当前窗口打开文件。
+-- 左键点击图标或文件名，与键盘切换一样在当前窗口打开文件。
 function M.select(buf, _, button)
   if button == "l" and vim.fn.buflisted(buf) == 1 then vim.api.nvim_set_current_buf(buf) end
 end
@@ -42,17 +43,20 @@ function M.render()
     local item = items[i]
     local name = counts[item.name] > 1 and item.longer or item.name
     if counts[name] > 1 then name = item.buf .. ":" .. name end
+    -- 用原文件名查图标，按实际显示宽度为图标和空格预留位置。
+    local icon, color = icons.get("file", item.name)
     local text = " " .. vim.fn.strtrans(name) .. (vim.bo[item.buf].modified and " + " or " ")
-    local width = vim.api.nvim_strwidth(text)
+    local width = vim.api.nvim_strwidth(" " .. icon .. text)
     if i == 1 then width = width - 1 end
     if i == #items then width = width - 1 end
     if i ~= active and width > room then return false end
     room = room - width
 
-    -- 文件名中的百分号按字面显示，避免被当成格式指令。
+    -- 只给图标叠加前景色，保留当前标签的背景；文件名中的百分号按字面显示。
     local hl = item.buf == vim.api.nvim_get_current_buf() and "%#TabLineSel#" or "%#TabLine#"
     local click = "%" .. item.buf .. "@v:lua.require'ui.tabline'.select@"
-    labels[i] = hl .. click .. text:gsub("%%", "%%%%") .. "%T"
+    local glyph = " %#(%$" .. color .. "$" .. icon .. "%#)"
+    labels[i] = hl .. click .. glyph .. text:gsub("%%", "%%%%") .. "%T"
     return true
   end
 
