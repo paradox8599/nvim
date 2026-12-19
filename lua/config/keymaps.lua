@@ -11,6 +11,34 @@ vim.g.maplocalleader = ","
 -- 直接复制原生 Ctrl-L 映射，避免之后按 Esc 触发 Herdr 的向右切窗。
 map("n", "<Esc>", vim.fn.maparg("<C-l>", "n"), "Clear search and multicursors, refresh diffs")
 
+-- 普通和可视模式下用 Ctrl-S 按需保存整个文件，插入模式保留原生的函数签名提示。
+map({ "n", "x" }, "<C-s>", "<Cmd>update<CR>", "Save if changed")
+
+-- Space q 关闭当前窗口；关闭最后一个窗口时退出 Neovim。
+map("n", "<leader>q", "<Cmd>confirm quit<CR>", "Quit window")
+-- Space Q 退出所有窗口，遇到未保存的修改时先询问。
+map("n", "<leader>Q", "<Cmd>confirm qall<CR>", "Quit Neovim")
+
+-- 普通模式下 Ctrl-q 和 Space Q 一样，确认后退出所有窗口。矩形选择仍可用 Ctrl-v。
+map("n", "<C-q>", "<Cmd>confirm qall<CR>", "Quit Neovim")
+
+-- 普通模式下 J 合并行后光标留在原处，支持 3J 等次数前缀，不占用书签。
+map("n", "J", function()
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  vim.cmd.normal({ args = { vim.v.count1 .. "J" }, bang = true })
+  vim.api.nvim_win_set_cursor(0, cursor)
+end, "Join lines and keep cursor position")
+
+-- 用原生 qa、qb 等录制，q 停止。@ 回放最近录制的宏，3@ 连续回放三次。
+map("n", "@", function()
+  local reg = vim.fn.reg_recorded()
+  if reg == "" then return end
+  vim.cmd.normal({ args = { vim.v.count1 .. "@" .. reg }, bang = true })
+end, "Replay last recorded macro")
+
+-- Space @ 保留原生回放入口：Space @a 指定宏，Space @@ 重复上次回放。
+map("n", "<leader>@", "@", "Replay specified macro")
+
 -- 复制到系统剪贴板：普通模式下用 Space yy 复制整行，选中后用 Space y 复制选区。
 map({ "n", "x" }, "<leader>y", '"+y', "Yank to system clipboard")
 
