@@ -6,6 +6,12 @@ require "config.options"
 -- 加载编辑器配色。
 require "ui.colors"
 
+-- 在原生状态栏左侧显示当前模式。
+require "ui.statusline"
+
+-- 顶部常驻文件栏，按缓冲区切换顺序排列。
+require "ui.tabline"
+
 -- 先定义快捷键前缀，并在 Ctrl-L 被重新映射前保存它的原生行为。
 require "config.keymaps"
 
