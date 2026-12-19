@@ -39,6 +39,9 @@ end, "Replay last recorded macro")
 -- Space @ 保留原生回放入口：Space @a 指定宏，Space @@ 重复上次回放。
 map("n", "<leader>@", "@", "Replay specified macro")
 
+-- Space Space u 按需加载并开关内置撤销树，按 j/k 切换正文版本。
+map("n", "<leader><leader>u", "<Cmd>packadd nvim.undotree<CR><Cmd>Undotree<CR>", "Toggle undo tree")
+
 -- 复制到系统剪贴板：普通模式下用 Space yy 复制整行，选中后用 Space y 复制选区。
 map({ "n", "x" }, "<leader>y", '"+y', "Yank to system clipboard")
 
