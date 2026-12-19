@@ -3,6 +3,9 @@
 -- 设置窗口、显示、搜索、缩进和文件读写行为。
 require "config.options"
 
+-- 加载编辑器配色。
+require "ui.colors"
+
 -- 先定义快捷键前缀，并在 Ctrl-L 被重新映射前保存它的原生行为。
 require "config.keymaps"
 
