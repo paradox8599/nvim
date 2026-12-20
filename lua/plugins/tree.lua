@@ -118,9 +118,9 @@ local function tree(toggle)
       event_handlers = {
         { event = "before_git_status", handler = list_untracked_files },
       },
-      -- 在侧栏顶部切换文件、缓冲区和 Git 改动。
+      -- 视图选择器由顶部文件栏绘制，侧栏内不再占用一行。
       source_selector = {
-        winbar = true,
+        winbar = false,
         content_layout = "center",
         sources = {
           { source = "filesystem", display_name = "File" },
