@@ -6,6 +6,9 @@ require "config.options"
 -- 加载编辑器配色。
 require "ui.colors"
 
+-- 启用内置的命令行和消息界面。
+require "ui.messages"
+
 -- 在原生状态栏左侧显示当前模式。
 require "ui.statusline"
 
