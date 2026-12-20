@@ -1,0 +1,197 @@
+-- 侧栏文件树。首次使用时加载 Neo-tree 和依赖，目录参数仍交给 Neovim。
+local map = require "lib.map"
+
+-- h 收起展开的目录，否则只移动到父节点。
+local function left(state)
+  local node = state.tree:get_node()
+  if node:has_children() and node:is_expanded() then
+    state.commands.toggle_node(state)
+  elseif node:get_parent_id() then
+    require("neo-tree.ui.renderer").focus_node(state, node:get_parent_id())
+  end
+end
+
+-- l 展开目录，再按进入第一个子项；在文件上直接打开。
+local function right(state)
+  local node = state.tree:get_node()
+  if node.type == "directory" and node:is_expanded() then
+    local first = node:get_child_ids()[1]
+    if first then require("neo-tree.ui.renderer").focus_node(state, first) end
+  else
+    state.commands.open(state)
+  end
+end
+
+-- 用系统默认应用打开文件或目录。
+local function system_open(state)
+  local path = state.tree:get_node().path
+  if path then vim.ui.open(path) end
+end
+
+-- 选择文件名、路径或 URI，复制到系统剪贴板。
+local function copy_path(state)
+  local path = state.tree:get_node().path
+  if not path then return end
+  local modify = vim.fn.fnamemodify
+  local choices = {
+    { "Name", modify(path, ":t") },
+    { "Stem", modify(path, ":t:r") },
+    { "Extension", modify(path, ":e") },
+    { "Relative", modify(path, ":.") },
+    { "Home", modify(path, ":~") },
+    { "Absolute", path },
+    { "URI", vim.uri_from_fname(path) },
+  }
+  choices = vim.tbl_filter(function(item) return item[2] ~= "" end, choices)
+  vim.ui.select(choices, {
+    prompt = "Copy to clipboard:",
+    format_item = function(item) return item[1] .. ": " .. item[2] end,
+  }, function(item)
+    if item then vim.fn.setreg("+", item[2]) end
+  end)
+end
+
+-- 让 Git 列出新目录中的文件，同时保留对整目录忽略规则的处理。
+local function list_untracked_files(event)
+  local args = event.status_args
+  -- 保留首次快速扫描，只查询已跟踪文件。此时 Git 不支持 --ignored=matching。
+  if vim.tbl_contains(args, "--untracked-files=no") then return end
+  for i, arg in ipairs(args) do
+    if arg == "--untracked-files=normal" then
+      args[i] = "--untracked-files=all"
+    elseif arg == "--ignored=traditional" then
+      -- 像 node_modules/ 这样被整体忽略的目录只列目录名。
+      args[i] = "--ignored=matching"
+    end
+  end
+end
+
+-- 按文件树顺序循环跳转。Neo-tree 3.x 默认跳过未跟踪文件，且根节点可能查不到仓库。
+local function jump(state, step)
+  local trees = require("neo-tree.git").worktrees
+  local repo = trees[state.path]
+  for parent in vim.fs.parents(state.path) do
+    if repo then break end
+    repo = trees[parent]
+  end
+  -- 首次异步扫描完成前，仓库可能还没有状态数据。
+  if not repo or not repo.status then return end
+
+  -- 复用文件树已有的 Git 状态，不为每次跳转启动 Git 进程。
+  local current = state.tree:get_node():get_id()
+  local paths = { current }
+  for path, status in pairs(repo.status) do
+    if status ~= "!" and path ~= current and vim.fs.relpath(state.path, path) then
+      table.insert(paths, path)
+    end
+  end
+  paths = require("neo-tree.utils").sort_by_tree_display(paths)
+  local index = vim.fn.index(paths, current)
+  for offset = 1, #paths - 1 do
+    local path = paths[(index + offset * step) % #paths + 1]
+    if vim.fn.filereadable(path) == 1 then
+      if state.tree:get_node(path) then
+        require("neo-tree.ui.renderer").focus_node(state, path)
+      else
+        require("neo-tree.sources.filesystem").navigate(state, state.path, path, nil, false)
+      end
+      return
+    end
+  end
+end
+
+-- 第一次打开后复用命令模块，避免重复初始化。
+local command
+local function tree(toggle)
+  if not command then
+    vim.pack.add {
+      "https://github.com/nvim-lua/plenary.nvim",
+      "https://github.com/MunifTanjim/nui.nvim",
+      { src = "https://github.com/nvim-neo-tree/neo-tree.nvim", version = vim.version.range "3.x" },
+    }
+    require("neo-tree").setup {
+      -- 关闭最后一个编辑窗口时一并关闭侧栏。
+      close_if_last_window = true,
+      -- 重新聚焦时保留上次使用的视图。
+      default_source = "last",
+      -- 刷新 Git 状态时补全未跟踪文件，供 ]g 和 [g 直接使用。
+      event_handlers = {
+        { event = "before_git_status", handler = list_untracked_files },
+      },
+      -- 在侧栏顶部切换文件、缓冲区和 Git 改动。
+      source_selector = {
+        winbar = true,
+        content_layout = "center",
+        sources = {
+          { source = "filesystem", display_name = "File" },
+          { source = "buffers", display_name = "Bufs" },
+          { source = "git_status", display_name = "Git" },
+        },
+      },
+      -- 文件图标与顶部文件栏共用 mini.icons。
+      default_component_configs = {
+        icon = {
+          provider = function(icon, node)
+            if node.type == "file" then
+              icon.text, icon.highlight = require("mini.icons").get("file", node.name)
+            end
+          end,
+        },
+      },
+      window = {
+        -- 沿用原侧栏宽度。
+        width = 30,
+        mappings = {
+          -- 空格留给全局 Leader，取消默认的展开/折叠。
+          ["<space>"] = false,
+          -- 左右移动和展开目录。
+          h = left,
+          l = right,
+          -- 前后循环切换视图。
+          ["[b"] = "prev_source",
+          ["]b"] = "next_source",
+          -- 系统默认应用打开当前项。
+          O = system_open,
+          ["<S-CR>"] = system_open,
+          -- 选择要复制的路径格式。
+          Y = copy_path,
+        },
+      },
+      filesystem = {
+        -- 不接管 :edit 目录。
+        hijack_netrw_behavior = "disabled",
+        -- 侧栏跟随当前编辑的文件。
+        follow_current_file = { enabled = true },
+        -- 外部修改文件时自动刷新。
+        use_libuv_file_watcher = true,
+        -- 隐藏点文件和被 Git 忽略的文件，但保留环境配置。
+        filtered_items = {
+          hide_dotfiles = true,
+          hide_gitignored = true,
+          always_show = { ".env" },
+          always_show_by_pattern = { ".env.*" },
+        },
+        -- 下一个 / 上一个 Git 改动文件，包括未跟踪文件。
+        window = {
+          mappings = {
+            ["]g"] = function(state) jump(state, 1) end,
+            ["[g"] = function(state) jump(state, -1) end,
+          },
+        },
+      },
+    }
+    command = require "neo-tree.command"
+  end
+  command.execute { toggle = toggle }
+end
+
+-- 打开或关闭侧栏。
+map("n", "<leader>e", function() tree(true) end, "Toggle Neo-tree")
+-- 在侧栏和上一个编辑窗口之间切换，侧栏关闭时先打开。
+map("n", "<leader>o", function()
+  if vim.bo.filetype == "neo-tree" then
+    vim.cmd.wincmd "p"
+  else
+    tree(false)
+  end
+end, "Focus Neo-tree or previous window")

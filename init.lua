@@ -26,3 +26,6 @@ require "plugins.editing"
 
 -- 注册 Space f 开头的搜索快捷键，首次搜索时加载 Snacks Picker。
 require "plugins.search"
+
+-- 注册文件树快捷键，首次打开侧栏时加载 Neo-tree。
+require "plugins.tree"
