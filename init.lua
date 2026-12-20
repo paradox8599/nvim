@@ -32,3 +32,6 @@ require "plugins.tree"
 
 -- 只在空启动时显示 NEOVIM 字符画和最近文件。
 require "ui.dashboard"
+
+-- 首次编辑时启用缩进引导线和当前作用域动画。
+require "ui.indent"
