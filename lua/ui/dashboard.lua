@@ -18,8 +18,6 @@ vim.api.nvim_create_autocmd("VimEnter", {
     end
 
     local snacks = require "plugins.snacks"
-    -- 启动页下方留白，不显示文件末尾的波浪号。
-    snacks.config.style("dashboard", { wo = { fillchars = "eob: " } })
     snacks.config.dashboard = {
       sections = {
         header,

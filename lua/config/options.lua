@@ -25,6 +25,8 @@ vim.opt.breakindent = true
 vim.opt.list = true
 -- 用 » 标出 Tab 的起点，· 标出行尾空格，␣ 标出不换行空格。
 vim.opt.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
+-- 文件末尾下方留白，隐藏默认的 ~ 占位符。
+vim.opt.fillchars:append { eob = " " }
 
 -- 搜索时默认忽略大小写，例如 /user 也能找到 User。
 vim.opt.ignorecase = true
