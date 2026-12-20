@@ -2,17 +2,8 @@
 
 local map = require "lib.map"
 
--- 首次搜索时只调用 Picker，保留原生选择菜单，不启用文件树和启动页。
-local picker
-local function pick(source, opts)
-  if not picker then
-    vim.pack.add {
-      { src = "https://github.com/folke/snacks.nvim", version = vim.version.range "2.x" },
-    }
-    picker = require("snacks").picker
-  end
-  picker.pick(source, opts)
-end
+-- 首次搜索才加载 Picker，保留原生选择菜单。
+local function pick(source, opts) require("plugins.snacks").picker.pick(source, opts) end
 
 -- 按文件名模糊搜索。在 Git 仓库根目录也列出隐藏文件，仍遵守忽略规则。
 map(

@@ -29,3 +29,6 @@ require "plugins.search"
 
 -- 注册文件树快捷键，首次打开侧栏时加载 Neo-tree。
 require "plugins.tree"
+
+-- 只在空启动时显示 NEOVIM 字符画和最近文件。
+require "ui.dashboard"
