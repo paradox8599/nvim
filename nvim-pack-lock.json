@@ -27,6 +27,11 @@
       "rev": "74b06c6c75e4eeb3108ec01852001636d85a932b",
       "src": "https://github.com/nvim-lua/plenary.nvim"
     },
+    "smear-cursor.nvim": {
+      "rev": "af2e5325760abbdc121ac5a963c8d8ceaa28552a",
+      "src": "https://github.com/sphamba/smear-cursor.nvim",
+      "version": "0.6.0 - 0.7.0"
+    },
     "snacks.nvim": {
       "rev": "e620d0144be6c3fba16026e94a98d4a56d56f1d1",
       "src": "https://github.com/folke/snacks.nvim",

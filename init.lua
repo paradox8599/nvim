@@ -33,5 +33,15 @@ require "plugins.tree"
 -- 只在空启动时显示 NEOVIM 字符画和最近文件。
 require "ui.dashboard"
 
--- 首次编辑时启用缩进引导线和当前作用域动画。
-require "ui.indent"
+-- 首次打开、新建文件或在空缓冲区输入时加载编辑界面效果，跳过特殊缓冲区。
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "InsertEnter" }, {
+  callback = function(event)
+    if vim.bo[event.buf].buftype ~= "" then return end
+    -- 缩进引导线和当前作用域动画。
+    require "ui.indent"
+    -- 远距离跳转时显示光标拖尾。
+    require "ui.cursor"
+    -- 两个模块会持续生效，移除这条一次性的自动命令。
+    return true
+  end,
+})
