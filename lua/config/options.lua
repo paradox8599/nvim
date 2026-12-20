@@ -4,6 +4,10 @@
 vim.opt.number = true
 -- 其他行显示距光标的行数，方便用 3j、5k 等命令跳转。
 vim.opt.relativenumber = true
+-- 启用光标所在行的高亮，颜色跟随当前主题。
+vim.opt.cursorline = true
+-- 只突出当前行号，保留正文原有的背景色。
+vim.opt.cursorlineopt = "number"
 -- 固定预留标记列，避免诊断标记出现或消失时正文左右移动。
 vim.opt.signcolumn = "yes"
 -- 所有分屏共用底部一条状态栏，显示当前窗口的信息。

@@ -84,11 +84,13 @@ function M.render()
     if i ~= active and width > room then return false end
     room = room - width
 
-    -- 只给图标叠加前景色，保留当前标签的背景；文件名中的百分号按字面显示。
-    local hl = item.buf == current and "%#TabLineSel#" or "%#TabLine#"
+    -- 只有当前文件的图标使用彩色，其他图标沿用标签文字的颜色。
+    local selected = item.buf == current
+    local hl = selected and "%#TabLineSel#" or "%#TabLine#"
+    if selected then icon = "%#(%$" .. color .. "$" .. icon .. "%#)" end
+    -- 图标和文件名都可点击，文件名中的百分号按字面显示。
     local click = "%" .. item.buf .. "@v:lua.require'ui.tabline'.select@"
-    local glyph = " %#(%$" .. color .. "$" .. icon .. "%#)"
-    labels[i] = hl .. click .. glyph .. text:gsub("%%", "%%%%") .. "%T"
+    labels[i] = hl .. click .. " " .. icon .. text:gsub("%%", "%%%%") .. "%T"
     return true
   end
 
