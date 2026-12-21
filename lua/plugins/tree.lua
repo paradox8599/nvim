@@ -40,7 +40,7 @@ local function copy_path(state)
     { "Relative", modify(path, ":.") },
     { "Home", modify(path, ":~") },
     { "Absolute", path },
-    { "URI", vim.uri_from_fname(path) },
+    { "URI", vim.uri.from_fname(path) },
   }
   choices = vim.tbl_filter(function(item) return item[2] ~= "" end, choices)
   vim.ui.select(choices, {
@@ -100,6 +100,17 @@ local function jump(state, step)
   end
 end
 
+-- 只覆盖文件图标，目录和选中标记由 Neo-tree 合并默认配置。
+local file_icons = {
+  ---@param icon neotree.Render.Node
+  ---@param node neotree.FileNode
+  provider = function(icon, node)
+    if node.type == "file" then
+      icon.text, icon.highlight = require("mini.icons").get("file", node.name)
+    end
+  end,
+}
+
 -- 第一次打开后复用命令模块，避免重复初始化。
 local command
 local function tree(toggle)
@@ -122,6 +133,8 @@ local function tree(toggle)
       source_selector = {
         winbar = false,
         content_layout = "center",
+        -- 侧栏过窄时用省略号截断标签。
+        truncation_character = "…",
         sources = {
           { source = "filesystem", display_name = "File" },
           { source = "buffers", display_name = "Bufs" },
@@ -129,21 +142,13 @@ local function tree(toggle)
         },
       },
       -- 文件图标与顶部文件栏共用 mini.icons。
-      default_component_configs = {
-        icon = {
-          provider = function(icon, node)
-            if node.type == "file" then
-              icon.text, icon.highlight = require("mini.icons").get("file", node.name)
-            end
-          end,
-        },
-      },
+      default_component_configs = { icon = file_icons },
       window = {
         -- 沿用原侧栏宽度。
         width = 30,
         mappings = {
           -- 空格留给全局 Leader，取消默认的展开/折叠。
-          ["<space>"] = false,
+          ["<space>"] = "none",
           -- 左右移动和展开目录。
           h = left,
           l = right,
