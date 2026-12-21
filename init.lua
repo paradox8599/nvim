@@ -36,6 +36,9 @@ require "plugins.tree"
 -- 首次打开 Git 仓库中的文件时启用行级改动标记。
 require "plugins.gitsigns"
 
+-- 注册 Lazygit 主界面和提交历史快捷键。
+require "integrations.lazygit"
+
 -- 只在空启动时显示 NEOVIM 字符画和最近文件。
 require "ui.dashboard"
 
