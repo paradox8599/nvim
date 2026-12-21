@@ -6,6 +6,9 @@ require "config.options"
 -- 加载编辑器配色。
 require "ui.colors"
 
+-- 用不同底色区分 Git 冲突双方，保留原生编辑按键。
+require "ui.conflicts"
+
 -- 启用内置的命令行和消息界面。
 require "ui.messages"
 
