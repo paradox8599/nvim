@@ -1,0 +1,49 @@
+-- 语言工具入口。空启动不扫描工具目录，首次编辑文件或使用安装命令时再加载。
+local presets = require "languages.presets"
+
+-- 只给磁盘上的普通文件选择预设。未列出的语言仍可通过 :LspInstall 自选。
+vim.api.nvim_create_autocmd("FileType", {
+  callback = function(event)
+    local buf = event.buf
+    local path = vim.api.nvim_buf_get_name(buf)
+    if vim.bo[buf].buftype ~= "" or path == "" or path:find "://" then return end
+    local preset = presets[event.match]
+    if not preset then
+      vim.b[buf].language_tools = nil
+      -- 预设外只需恢复自选服务，延后到首屏绘制之后。
+      if
+        not package.loaded["languages.manager"]
+        and vim.uv.fs_stat(vim.fn.stdpath "data" .. "/mason/packages")
+      then
+        vim.schedule(function() require "languages.manager" end)
+      end
+      return
+    end
+    -- 先记录选择，再启用服务。vim.lsp.enable 会立即检查已经打开的文件。
+    local tools = preset(vim.fs.dirname(path), buf)
+    vim.b[buf].language_tools = tools
+    require("languages.manager").ensure(buf, tools)
+  end,
+})
+
+-- 允许在空缓冲区直接打开工具列表。命令本身由 Mason 和 mason-lspconfig 注册。
+vim.api.nvim_create_autocmd("CmdUndefined", {
+  pattern = { "Mason*", "LspInstall", "LspUninstall" },
+  callback = function() require "languages.manager" end,
+})
+
+-- 只手动格式化，不绑定快捷键，也不在保存时运行。
+vim.api.nvim_create_user_command("Format", function()
+  local format = (vim.b.language_tools or {}).format
+  if format == false then return vim.notify "项目已关闭格式化" end
+  if format then
+    -- 指定的工具暂时缺失也不切换风格，交给 Conform 提示。
+    require("languages.format").format { formatters = { format }, async = true }
+    return
+  end
+  -- 没有独立格式化器时只调用一个支持格式化的语言服务器。
+  local clients = vim.lsp.get_clients { bufnr = 0, method = "textDocument/formatting" }
+  table.sort(clients, function(a, b) return a.name < b.name end)
+  if not clients[1] then return vim.notify "当前文件没有可用的格式化器" end
+  vim.lsp.buf.format { id = clients[1].id, async = true }
+end, { desc = "Format buffer with the selected project tool" })

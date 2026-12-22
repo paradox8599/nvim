@@ -30,6 +30,9 @@ require "integrations.herdr"
 -- 用内置 vim.pack 管理编辑插件。
 require "plugins.editing"
 
+-- 根据当前文件和项目配置选择语言服务、检查器和手动格式化工具。
+require "languages"
+
 -- 注册 Space f 开头的搜索快捷键，首次搜索时加载 Snacks Picker。
 require "plugins.search"
 
