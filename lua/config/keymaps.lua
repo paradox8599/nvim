@@ -19,8 +19,8 @@ map("n", "<leader>q", "<Cmd>confirm quit<CR>", "Quit window")
 -- Space Q 退出所有窗口，遇到未保存的修改时先询问。
 map("n", "<leader>Q", "<Cmd>confirm qall<CR>", "Quit Neovim")
 
--- 普通模式下 Ctrl-q 和 Space Q 一样，确认后退出所有窗口。矩形选择仍可用 Ctrl-v。
-map("n", "<C-q>", "<Cmd>confirm quit<CR>", "Quit Neovim")
+-- 普通模式下 Ctrl-q 和 Space q 一样关闭当前窗口。矩形选择仍可用 Ctrl-v。
+map("n", "<C-q>", "<Cmd>confirm quit<CR>", "Quit window")
 
 -- 普通模式下 J 合并行后光标留在原处，支持 3J 等次数前缀，不占用书签。
 map("n", "J", function()

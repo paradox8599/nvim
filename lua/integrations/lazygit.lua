@@ -18,7 +18,7 @@ map("n", "<leader>gf", function()
     return
   end
   lazygit().log_file()
-end, "Lazygit file history")
+end, "Show file history in Lazygit")
 
 -- 直接聚焦当前工作目录所属仓库的提交列表。
-map("n", "<leader>gl", function() lazygit().log() end, "Lazygit log")
+map("n", "<leader>gl", function() lazygit().log() end, "Show commit history in Lazygit")

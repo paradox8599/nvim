@@ -143,6 +143,15 @@ local function tree(toggle)
       },
       -- 文件图标与顶部文件栏共用 mini.icons。
       default_component_configs = { icon = file_icons },
+      -- 给自定义操作命名，帮助和按键提示都能识别，避免显示空白或通用移动说明。
+      commands = {
+        collapse_or_focus_parent = left,
+        open_or_focus_first_child = right,
+        open_in_default_app = system_open,
+        copy_name_or_path = copy_path,
+        next_changed_file = function(state) jump(state, 1) end,
+        previous_changed_file = function(state) jump(state, -1) end,
+      },
       window = {
         -- 沿用原侧栏宽度。
         width = 30,
@@ -150,16 +159,16 @@ local function tree(toggle)
           -- 空格留给全局 Leader，取消默认的展开/折叠。
           ["<space>"] = "none",
           -- 左右移动和展开目录。
-          h = left,
-          l = right,
+          h = "collapse_or_focus_parent",
+          l = "open_or_focus_first_child",
           -- 前后循环切换视图。
           ["[b"] = "prev_source",
           ["]b"] = "next_source",
           -- 系统默认应用打开当前项。
-          O = system_open,
-          ["<S-CR>"] = system_open,
+          O = "open_in_default_app",
+          ["<S-CR>"] = "open_in_default_app",
           -- 选择要复制的路径格式。
-          Y = copy_path,
+          Y = "copy_name_or_path",
         },
       },
       filesystem = {
@@ -179,8 +188,8 @@ local function tree(toggle)
         -- 下一个 / 上一个 Git 改动文件，包括未跟踪文件。
         window = {
           mappings = {
-            ["]g"] = function(state) jump(state, 1) end,
-            ["[g"] = function(state) jump(state, -1) end,
+            ["]g"] = "next_changed_file",
+            ["[g"] = "previous_changed_file",
           },
         },
       },

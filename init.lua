@@ -45,6 +45,9 @@ require "plugins.gitsigns"
 -- 注册 Lazygit 主界面和提交历史快捷键。
 require "integrations.lazygit"
 
+-- 按下组合键前缀后，提示当前模式下可用的后续按键。
+require "ui.which-key"
+
 -- 只在空启动时显示 NEOVIM 字符画和最近文件。
 require "ui.dashboard"
 

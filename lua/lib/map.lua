@@ -13,4 +13,10 @@ return function(mode, lhs, rhs, desc, opts)
     options = vim.tbl_extend("force", opts, options)
   end
   vim.keymap.set(mode, lhs, rhs, options)
+
+  -- 后绑定的局部映射可能让前缀先等待超时。仅当 which-key 已加载时刷新对应缓冲区。
+  local hints = package.loaded["which-key.buf"]
+  if hints and options.buf then
+    hints.clear { buf = options.buf == 0 and vim.api.nvim_get_current_buf() or options.buf }
+  end
 end
