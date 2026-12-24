@@ -1,6 +1,9 @@
 -- 语言工具入口。空启动不扫描工具目录，首次编辑文件或使用安装命令时再加载。
 local presets = require "languages.presets"
 
+-- 按需安装解析器，使用内置 Tree-sitter 高亮，大文件保留传统语法高亮。
+require "languages.treesitter"
+
 -- 在语言服务启动前注册原生补全，普通文本也可使用单词补全。
 require "languages.completion"
 
