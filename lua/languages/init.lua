@@ -7,7 +7,7 @@ require "languages.completion"
 -- 在光标所在行下方展开诊断详情。
 require "languages.diagnostics"
 
--- 仅在语言服务支持时接管对应的代码跳转。
+-- 仅在语言服务支持时启用引用高亮和对应的代码跳转。
 require "languages.navigation"
 
 -- 保留原生 LSP 编辑键，注册文件级操作和 Space l 快捷键。

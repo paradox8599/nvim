@@ -5,4 +5,9 @@ vim.pack.add {
   { src = "https://github.com/folke/snacks.nvim", version = vim.version.range "2.x" },
 }
 
-return require "snacks"
+local snacks = require "snacks"
+
+-- Words 在首次加载时读取配置。光标停留 100 毫秒后请求引用高亮。
+snacks.config.words = { debounce = 100 }
+
+return snacks

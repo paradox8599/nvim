@@ -1,16 +1,29 @@
--- 代码跳转。首次使用时加载 Picker，单个结果直接跳转，多个结果可筛选和预览。
+-- 代码导航。按语言服务能力启用引用高亮和 Picker 跳转。
 local map = require "lib.map"
 
 -- Picker 默认记录标签栈，跳转后可用 Ctrl-T 返回。
 local function jump(method, source, desc)
   return {
     method = "textDocument/" .. method,
-    pick = function() require("plugins.snacks").picker.pick(source) end,
+    run = function() require("plugins.snacks").picker.pick(source) end,
+    desc = desc,
+  }
+end
+
+-- 在当前文件的高亮引用之间跳转，支持 2]] 等次数前缀。
+local highlight = "textDocument/documentHighlight"
+local function reference(step, desc)
+  return {
+    method = highlight,
+    run = function() require("plugins.snacks").words.jump(step * vim.v.count1) end,
     desc = desc,
   }
 end
 
 local jumps = {
+  -- 替代原生的前后章节跳转，仅在普通模式生效。
+  ["[["] = reference(-1, "Previous reference"),
+  ["]]"] = reference(1, "Next reference"),
   -- 沿用旧配置：跳到定义或声明，替代原生的局部、全局声明文本搜索。
   gd = jump("definition", "lsp_definitions", "Go to definition"),
   gD = jump("declaration", "lsp_declarations", "Go to declaration"),
@@ -33,19 +46,33 @@ vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
       return false
     end
 
-    -- 只管理自己的缓冲区映射，移除后原生按键自然恢复。
+    -- 首次连接支持引用高亮的服务时启用 Words，重复启用不会增加监听。
+    local references = supports(highlight)
+    if references then require("plugins.snacks").words.enable() end
+
+    -- 只接管 [[ 和 ]] 已有的局部映射（如 Python 的顶层定义跳转），服务断开后恢复。
     local existing = {}
     for _, key in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
       existing[key.lhs] = key
     end
+    local saved = vim.b[buf].reference_maps or {}
     for lhs, action in pairs(jumps) do
       local supported = supports(action.method)
       local key = existing[lhs]
-      if supported and not key then
-        map("n", lhs, action.pick, action.desc, buf)
-      elseif not supported and key and key.callback == action.pick then
+      local owned = key and key.callback == action.run
+      if supported and not owned and (not key or action.method == highlight) then
+        if key then
+          saved[lhs] = key
+          vim.b[buf].reference_maps = saved
+        end
+        map("n", lhs, action.run, action.desc, buf)
+      elseif not supported and owned then
         vim.keymap.del("n", lhs, { buf = buf })
+        if saved[lhs] then
+          vim.api.nvim_buf_call(buf, function() vim.fn.mapset("n", false, saved[lhs]) end)
+        end
       end
     end
+    if not references then vim.b[buf].reference_maps = nil end
   end,
 })
