@@ -1,4 +1,4 @@
--- 文件、全文和诊断搜索。Space f 只作快捷键前缀，搜索范围默认是当前工作目录。
+-- 文件、全文、诊断和快捷键搜索。Space f 只作快捷键前缀。
 
 local map = require "lib.map"
 
@@ -33,3 +33,39 @@ map("n", "<leader>fo", function() pick "recent" end, "Find recent files")
 map("n", "<leader>fd", function() pick "diagnostics_buffer" end, "Find buffer diagnostics")
 -- 大写 D 搜索当前工作目录内已有的诊断，不触发额外的项目扫描。
 map("n", "<leader>fD", function() pick "diagnostics" end, "Find diagnostics in working directory")
+
+-- 按需读取所有模式的映射，沿用 which-key 的说明。回车只关闭列表，避免在错误模式执行按键。
+map("n", "<leader>fk", function()
+  local label = require "ui.which-key.labels"
+  -- Matchit 等映射没有 desc 时，使用现有预设补全说明，不把预设本身当作映射。
+  local hints = {}
+  for _, hint in ipairs(require("which-key.config").mappings) do
+    if hint.preset then hints[hint.mode .. hint.lhs] = hint.desc end
+  end
+  pick("keymaps", {
+    title = "All keymaps",
+    layout = "select",
+    -- 在文件树等特殊窗口查询时，关闭后回到原窗口。
+    main = { current = true },
+    confirm = "close",
+    transform = function(item)
+      local m = item.item
+      -- 过滤提示菜单的触发器；同一模式和按键优先显示当前文件的局部映射。
+      if m.desc and m.desc:find "^which%-key%-trigger" then return false end
+      if m.buffer == 0 and vim.fn.maparg(m.lhs, m.mode, false, true).buffer == 1 then
+        return false
+      end
+      item.key = m.lhs:gsub(" ", "<Space>")
+      item.desc = label(m.desc or hints[m.mode .. m.lhs] or m.rhs or "No description")
+      item.text = m.mode .. " " .. item.key .. " " .. item.desc
+    end,
+    -- 列表中只显示模式、按键和说明，按 Alt-P 可查看映射来源。
+    format = function(item)
+      return {
+        { item.mode .. "  ", "SnacksPickerKeymapMode" },
+        { ("%-16s "):format(item.key), "SnacksPickerKeymapLhs" },
+        { item.desc },
+      }
+    end,
+  })
+end, "Find all keymaps")
