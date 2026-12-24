@@ -71,7 +71,9 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "InsertEnter" }, {
     require "ui.indent"
     -- 远距离跳转时显示光标拖尾。
     require "ui.cursor"
-    -- 两个模块会持续生效，移除这条一次性的自动命令。
+    -- 行内查找时提示可跳转的字符。
+    require "ui.eyeliner"
+    -- 界面模块会持续生效，移除这条一次性的自动命令。
     return true
   end,
 })
