@@ -11,6 +11,7 @@ local spec = {
   { "<leader>f", group = "Find" },
   { "<leader>g", group = "Git", mode = "nx" },
   { "<leader>l", group = "LSP", mode = "nx" },
+  { "<leader>u", group = "UI" },
   { "<C-g>", group = "Surround", mode = "i" },
   { "[", group = "Previous", mode = "nxo" },
   { "]", group = "Next", mode = "nxo" },

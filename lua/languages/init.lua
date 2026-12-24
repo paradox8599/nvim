@@ -4,6 +4,16 @@ local presets = require "languages.presets"
 -- 按需安装解析器，使用内置 Tree-sitter 高亮，大文件保留传统语法高亮。
 require "languages.treesitter"
 
+-- 只在首次打开有 Tree-sitter 高亮的 Markdown 文件时加载渲染插件。
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function(event)
+    if not vim.b[event.buf].ts_highlight or vim.bo[event.buf].buftype ~= "" then return end
+    require "languages.markdown"
+    return true
+  end,
+})
+
 -- 在语言服务启动前注册原生补全，普通文本也可使用单词补全。
 require "languages.completion"
 
