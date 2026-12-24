@@ -25,13 +25,22 @@ autopairs.init {
       { "'", "'", fly = true },
     },
   },
-  -- 回车由配对插件统一处理。补全菜单可见时优先取消候选并换行，否则按括号规则展开。
+  -- 回车先取消补全候选并换行，再按括号规则展开，最后尝试 Markdown 续写。
   {
     profile = "raw",
     {
       p = 20,
       check = function(input)
         if input.key == "\r" and vim.fn.pumvisible() == 1 then return vim.keycode "<C-e><CR>" end
+      end,
+    },
+    -- 仅在行尾续写，行中回车保留普通的拆行行为。
+    {
+      p = 5,
+      check = function(input)
+        if input.key == "\r" and input.col > #input.line and vim.bo.filetype == "markdown" then
+          return vim.keycode "<Cmd>lua require('languages.markdown_list').newline()<CR>"
+        end
       end,
     },
   },

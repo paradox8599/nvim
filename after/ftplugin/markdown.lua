@@ -7,5 +7,17 @@ vim.opt_local.breakindentopt:append "list:-1"
 -- J 合并两行中文时不额外插入空格，中英文之间保留原来的空格规则。
 vim.opt_local.formatoptions:append "B"
 
+-- o 在列表和引用下续写，其他位置保留原生行为。
+local map = require "lib.map"
+map(
+  "n",
+  "o",
+  require("languages.markdown_list").below,
+  "Continue Markdown list or open line below",
+  { buf = 0, expr = true }
+)
+
 -- 切换文件类型时恢复窗口选项，formatoptions 已由内置 Markdown 插件恢复。
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "") .. "\nsetlocal linebreak< breakindentopt<"
+vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "")
+  .. "\nsetlocal linebreak< breakindentopt<"
+  .. "\nsilent! nunmap <buffer> o"
