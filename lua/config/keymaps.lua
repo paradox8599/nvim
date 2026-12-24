@@ -22,6 +22,21 @@ map("n", "<leader>Q", "<Cmd>confirm qall<CR>", "Quit Neovim")
 -- 普通模式下 Ctrl-q 和 Space q 一样关闭当前窗口。矩形选择仍可用 Ctrl-v。
 map("n", "<C-q>", "<Cmd>confirm quit<CR>", "Quit window")
 
+-- 单按 j/k 逐屏幕行移动；带次数时按实际行移动，仍能对照相对行号。
+-- 只改普通和可视模式，dj、dk 等操作仍以整行为单位。
+for key, direction in pairs { j = "Down", k = "Up" } do
+  local screen = "g" .. key
+  map(
+    { "n", "x" },
+    key,
+    function() return vim.v.count == 0 and screen or key end,
+    direction .. " by screen line (count: text lines)",
+    { expr = true }
+  )
+  -- gj/gk 直接移动到下一行或上一行，跳过当前行内的折行。
+  map({ "n", "x" }, screen, key, direction .. " by text line")
+end
+
 -- 普通模式下 J 合并行后光标留在原处，支持 3J 等次数前缀，不占用书签。
 map("n", "J", function()
   local cursor = vim.api.nvim_win_get_cursor(0)
