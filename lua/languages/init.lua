@@ -4,13 +4,28 @@ local presets = require "languages.presets"
 -- 按需安装解析器，使用内置 Tree-sitter 高亮，大文件保留传统语法高亮。
 require "languages.treesitter"
 
--- 只在首次打开有 Tree-sitter 高亮的 Markdown 文件时加载渲染插件。
+-- 只为启用了 Tree-sitter 高亮的 Markdown 文档设置折叠和渲染，跳过大文件。
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "markdown",
   callback = function(event)
     if not vim.b[event.buf].ts_highlight or vim.bo[event.buf].buftype ~= "" then return end
+    -- 按章节和代码块折叠，打开文档时全部展开。切换文件类型时恢复窗口设置。
+    local win = vim.wo[0][0]
+    win.foldlevel = 99
+    win.foldexpr = vim.treesitter.foldexpr
+    win.foldmethod = "expr"
+    -- 保留首行原文，避免标题图标盖住原生折叠摘要的前缀。
+    win.foldtext = function()
+      local first, last = vim.v.foldstart, vim.v.foldend
+      return ("%s   ··· %d lines"):format(vim.fn.getline(first), last - first + 1)
+    end
+    -- 摘要后留白，不用点号填满整行。
+    vim.opt_local.fillchars:append "fold: "
+    vim.b.undo_ftplugin = vim.b.undo_ftplugin
+      .. "\nsetlocal foldmethod< foldexpr< foldlevel< foldtext< fillchars<"
+
+    -- 首次打开时加载渲染插件，后续文档复用同一模块。
     require "languages.markdown"
-    return true
   end,
 })
 
