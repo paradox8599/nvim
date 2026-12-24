@@ -7,6 +7,9 @@ require "languages.completion"
 -- 在光标所在行下方展开诊断详情。
 require "languages.diagnostics"
 
+-- 仅在语言服务支持时接管对应的代码跳转。
+require "languages.navigation"
+
 -- 只给磁盘上的普通文件选择预设。未列出的语言仍可通过 :LspInstall 自选。
 vim.api.nvim_create_autocmd("FileType", {
   callback = function(event)
