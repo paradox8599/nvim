@@ -6,7 +6,7 @@ local map = require "lib.map"
 local function pick(source, opts) require("plugins.snacks").picker.pick(source, opts) end
 
 -- 按需读取当前缓冲区的 Markdown 标题，预览和跳转也使用未保存的内容。
-local function headings()
+local function document_headings()
   local items = require("languages.markdown_headings").items()
   if #items == 0 then return vim.notify "No headings in this document" end
   pick("markdown_headings", {
@@ -54,11 +54,21 @@ map("n", "<leader>fn", function() pick "notifications" end, "Find notification h
 map("n", "<leader>fo", function() pick "recent" end, "Find recent files")
 -- Markdown 搜索标题，其他文件搜索 LSP 符号；保留原生 gO 列表。
 map("n", "<leader>fs", function()
-  if vim.bo.filetype == "markdown" then return headings() end
+  if vim.bo.filetype == "markdown" then return document_headings() end
   pick "lsp_symbols"
 end, "Find document symbols or Markdown headings")
--- 大写 S 在整个工作区查找符号，输入时由语言服务器实时查询。
-map("n", "<leader>fS", function() pick "lsp_workspace_symbols" end, "Find workspace symbols")
+-- Markdown 在项目内按标题和文件名搜索，其他类型仍交给语言服务器。
+map("n", "<leader>fS", function()
+  if vim.bo.filetype ~= "markdown" then return pick "lsp_workspace_symbols" end
+  local headings = require "languages.markdown_headings"
+  require("languages.markdown_project").pick("Project headings", nil, function(doc, items)
+    for _, item in ipairs(headings.items(doc.text)) do
+      item.file, item.buf = doc.path, doc.buf
+      item.line = ("#"):rep(item.level) .. " " .. item.text
+      table.insert(items, item)
+    end
+  end)
+end, "Find workspace symbols or Markdown headings")
 -- 在当前文件的诊断中筛选并跳转。
 map("n", "<leader>fd", function() pick "diagnostics_buffer" end, "Find buffer diagnostics")
 -- 大写 D 搜索当前工作目录内已有的诊断，不触发额外的项目扫描。

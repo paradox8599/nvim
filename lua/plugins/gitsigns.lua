@@ -10,6 +10,14 @@ local function on_attach(buf)
   map("n", "[g", function() gs.nav_hunk "prev" end, "Previous Git hunk", buf)
   -- 在正文中预览当前改动块。
   map("n", "<leader>gp", gs.preview_hunk_inline, "Preview Git hunk", buf)
+  -- 左侧暂存区，右侧当前文件。使用原生逐字符对比，保留 gp 的局部预览。
+  map(
+    "n",
+    "<leader>gd",
+    function() gs.diffthis(nil, { vertical = true, split = "aboveleft" }) end,
+    "Diff file against Git index",
+    buf
+  )
   -- 查看当前行的提交和作者。
   map("n", "<leader>gb", gs.blame_line, "Blame current line", buf)
 

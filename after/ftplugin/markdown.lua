@@ -28,6 +28,8 @@ bind(
 -- 普通模式回车跟随链接。保留 gx、gf、gF 和插入模式的回车行为。
 local link = require "languages.markdown_link"
 bind("n", "<CR>", link.open, "Follow Markdown link or move down")
+-- 输入本地链接时补全路径和标题，正文仍然使用单词补全。
+if vim.bo.buftype == "" then require "languages.markdown_completion"() end
 -- 可视模式下应用行内样式，或用剪贴板地址创建链接。
 local style = require "languages.markdown_selection"
 bind("x", "<leader>mb", function() style "**" end, "Bold")
@@ -46,7 +48,23 @@ bind(
 )
 -- 手动检查相对路径、标题锚点和引用式链接，结果并入原生诊断。
 bind("n", "<leader>mc", function() require "languages.markdown_check"() end, "Check local links")
+-- 列出指向文档或当前章节的链接，回车跳到引用位置。
+bind("n", "<leader>mb", function() link.backlinks(false) end, "Find document backlinks")
+bind("n", "<leader>mB", function() link.backlinks(true) end, "Find section backlinks")
 
+-- 左右调整整节标题层级，普通模式下生效；可视模式 ml 仍然创建链接。
+bind(
+  "n",
+  "<leader>mh",
+  function() require("languages.markdown_headings").shift(-1) end,
+  "Promote section"
+)
+bind(
+  "n",
+  "<leader>ml",
+  function() require("languages.markdown_headings").shift(1) end,
+  "Demote section"
+)
 -- 章节整体上下移动，保留子标题层级。
 bind(
   "n",

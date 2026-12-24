@@ -77,6 +77,65 @@ function M.open()
   end
 end
 
+-- 反向链接和图片管理只处理本地目标。先拆查询与锚点再解码，避免误切文件名中的 %23。
+function M.references(doc, visit)
+  local parser = require("languages.markdown_project").parse(doc.text)
+  parser:for_each_tree(function(tree, lang)
+    local query = ts.query.parse(lang:lang(), "(link_destination) @path")
+    for _, node in query:iter_captures(tree:root(), doc.text) do
+      local raw = ts.get_node_text(node, doc.text)
+      local url = M.unescape(raw)
+      local src = url:match "^[^?#]*"
+      if not url:match "^%a[%w+.-]*:" and not url:match "^//" then
+        local path = doc.path
+        if src ~= "" then
+          path = vim.fs.abspath(vim.uri.decode(src), { cwd = vim.fs.dirname(doc.path) })
+          path = vim.fs.normalize(path, { expand_env = false })
+        end
+        visit(path, node, raw, url:match "#(.*)$")
+      end
+    end
+  end)
+end
+
+-- 文档反链只列其他文件；章节反链也包含本文目录等指向该标题的链接。
+function M.backlinks(section)
+  local target = api.nvim_buf_get_name(0)
+  local headings = require "languages.markdown_headings"
+  local anchor
+  if section then
+    local current = vim.b.ts_highlight and headings.current()
+    if current then
+      for _, item in ipairs(headings.anchors()) do
+        if item.pos[1] == current.pos[1] then
+          anchor = item.slug
+          break
+        end
+      end
+    end
+    if not anchor or anchor == "" then return vim.notify "No section anchor here" end
+  end
+  local title = anchor and "Links to #" .. anchor or "Links to " .. vim.fs.basename(target)
+  require("languages.markdown_project").pick(title, "]", function(doc, items)
+    if not anchor and doc.path == target then return end
+    M.references(doc, function(path, node, _, fragment)
+      if path ~= target then return end
+      if anchor and (not fragment or headings.normalize(vim.uri.decode(fragment)) ~= anchor) then
+        return
+      end
+      local row, col, offset = node:start()
+      local line = vim.trim(doc.text:match("[^\n]*", offset - col + 1))
+      table.insert(items, {
+        file = doc.path,
+        buf = doc.buf,
+        pos = { row + 1, col },
+        text = line,
+        line = line,
+      })
+    end)
+  end)
+end
+
 -- 图片管理只识别与预览相同的本地图像格式。
 local formats = { "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "heic", "tiff" }
 function M.is_image(path) return vim.tbl_contains(formats, vim.fn.fnamemodify(path, ":e"):lower()) end

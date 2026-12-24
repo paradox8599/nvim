@@ -4,21 +4,6 @@ local link = require "languages.markdown_link"
 local project = require "languages.markdown_project"
 local M = {}
 
-local function references(doc, visit)
-  local parser = project.parse(doc.text)
-  parser:for_each_tree(function(tree, lang)
-    local query = vim.treesitter.query.parse(lang:lang(), "(link_destination) @path")
-    for _, node in query:iter_captures(tree:root(), doc.text) do
-      local raw = vim.treesitter.get_node_text(node, doc.text)
-      local src = link.unescape(raw):match "^[^?#]*"
-      if src ~= "" and not src:match "^%a[%w+.-]*:" and not src:match "^//" then
-        local path = fs.abspath(vim.uri.decode(src), { cwd = fs.dirname(doc.path) })
-        visit(fs.normalize(path, { expand_env = false }), node, raw)
-      end
-    end
-  end)
-end
-
 -- 只列出当前文档旁 assets/ 的候选图片；其他 Markdown 文档有引用时排除。
 function M.unused()
   local dir = fs.joinpath(vim.fn.expand "%:p:h", "assets")
@@ -28,7 +13,7 @@ function M.unused()
     if kind == "file" and link.is_image(name) then candidates[fs.joinpath(dir, name)] = true end
   end
   project.scan("]", function(doc)
-    references(doc, function(path) candidates[path] = nil end)
+    link.references(doc, function(path) candidates[path] = nil end)
   end, function()
     local files = vim.tbl_keys(candidates)
     if #files == 0 then return vim.notify "No unreferenced images found" end
@@ -92,7 +77,7 @@ local function rename(old, new)
   local name = vim.uri.encode(fs.basename(new), "rfc3986")
   project.scan("]", function(doc)
     local edits = {}
-    references(doc, function(path, node, raw)
+    link.references(doc, function(path, node, raw)
       if path ~= old then return end
       local target, tail = raw:match "^([^?#>]*)(.*)$"
       local prefix = target:match "^.*/" or target:match "^<" or ""

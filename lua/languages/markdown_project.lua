@@ -1,4 +1,4 @@
--- 任务和图片共用的按需项目搜索。Git 仓库外只查文档所在目录及其子目录。
+-- 标题、任务和链接共用的按需项目搜索。Git 仓库外只查文档所在目录及其子目录。
 local api, fs = vim.api, vim.fs
 local feedback = require "ui.feedback"
 local M = {}
@@ -28,7 +28,7 @@ function M.parse(text)
 end
 
 -- rg 按字面量筛候选文件，遵守忽略规则。文件名以 NUL 分隔，支持空格和中文。
-function M.scan(needle, visit, finish, check_saved)
+local function files_for(needle, ready)
   local source = api.nvim_get_current_buf()
   if api.nvim_buf_get_name(source) == "" or vim.bo.buftype ~= "" then
     return vim.notify "Open a local Markdown file first"
@@ -41,7 +41,7 @@ function M.scan(needle, visit, finish, check_saved)
   local cmd = {
     "rg",
     "--no-config",
-    "-l0F",
+    "-0",
     "--hidden",
     "-g",
     "!.git",
@@ -49,10 +49,9 @@ function M.scan(needle, visit, finish, check_saved)
     "markdown:*.MD",
     "-t",
     "markdown",
-    "--",
-    needle,
-    ".",
   }
+  -- 标题还包括下划线式标题，不能只筛含 # 的文件。
+  vim.list_extend(cmd, needle and { "-lF", "--", needle, "." } or { "--files", "." })
   local function failed(err) feedback.finish(task, "Markdown scan failed", tostring(err)) end
   local function collect(out)
     if out.code > 1 then return failed(out.stderr) end
@@ -71,9 +70,55 @@ function M.scan(needle, visit, finish, check_saved)
       end
     end
 
-    -- 分批解析，避免大项目长时间阻塞按键；切到别的文档后不弹出旧的结果。
+    if api.nvim_get_current_buf() ~= source then return feedback.dismiss(task) end
     local paths = vim.tbl_keys(files)
     table.sort(paths)
+    ready(root, paths, files, task)
+  end
+  local ok, err = pcall(vim.system, cmd, { cwd = root }, vim.schedule_wrap(collect))
+  if not ok then failed(err) end
+end
+
+-- 标题和反向链接分批送给 Picker，输入时可以先筛已有结果；关闭后停止解析。
+function M.pick(title, needle, collect)
+  files_for(needle, function(root, paths, files, task)
+    feedback.dismiss(task)
+    require("plugins.snacks").picker.pick("markdown_project", {
+      title = title,
+      cwd = root,
+      format = "file",
+      win = { preview = { wo = { foldenable = false, wrap = true } } },
+      finder = function(_, ctx)
+        return function(emit)
+          local i = 1
+          while i <= #paths do
+            local items = ctx.async:schedule(function()
+              local start, batch = vim.uv.hrtime(), {}
+              repeat
+                local path = paths[i]
+                local buf = files[path] or nil
+                local text = M.read(path, buf)
+                collect({ path = path, buf = buf, text = text }, batch)
+                i = i + 1
+              until i > #paths or vim.uv.hrtime() - start > 8000000
+              return batch
+            end)
+            for _, item in ipairs(items) do
+              -- 只匹配显示的项目相对路径，避免仓库名命中所有结果。
+              item.text = item.text .. " " .. (fs.relpath(root, item.file) or item.file)
+              emit(item)
+            end
+          end
+        end
+      end,
+    })
+  end)
+end
+
+-- 完整扫描结束后才执行后续操作，切到别的文档后不弹出旧的结果。
+function M.scan(needle, visit, finish, check_saved)
+  local source = api.nvim_get_current_buf()
+  files_for(needle, function(root, paths, files, task)
     local i = 1
     local function batch()
       if api.nvim_get_current_buf() ~= source then return feedback.dismiss(task) end
@@ -100,9 +145,7 @@ function M.scan(needle, visit, finish, check_saved)
       finish(root)
     end
     batch()
-  end
-  local ok, err = pcall(vim.system, cmd, { cwd = root }, vim.schedule_wrap(collect))
-  if not ok then failed(err) end
+  end)
 end
 
 return M

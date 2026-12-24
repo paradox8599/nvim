@@ -1,18 +1,21 @@
--- 标题搜索与链接跳转共用当前缓冲区的标题，包含未保存的修改。
+-- 标题搜索、链接跳转和补全共用标题解析，包含未保存的修改。
 local M = {}
 
 -- 标题搜索列表保留原文，锚点匹配时才处理大小写和标点。
-function M.items()
-  local buf = vim.api.nvim_get_current_buf()
-  local tree = vim.treesitter.get_parser(buf, "markdown"):parse()[1]
+function M.items(text)
+  local buf = not text and vim.api.nvim_get_current_buf() or nil
+  local source = text or buf
+  local parser = text and vim.treesitter.get_string_parser(text, "markdown")
+    or vim.treesitter.get_parser(buf, "markdown")
+  local tree = parser:parse()[1]
   local query = assert(vim.treesitter.query.get("markdown", "headings"))
   local items = {}
-  for id, heading in query:iter_captures(tree:root(), buf) do
+  for id, heading in query:iter_captures(tree:root(), source) do
     local level = tonumber(query.captures[id]:sub(2))
     local node = heading:field("heading_content")[1] or heading:named_child(0)
     -- 合并跨行标题，去掉井号式标题末尾可选的闭合标记。
-    local text = vim.trim(vim.treesitter.get_node_text(node, buf)):gsub("%s+", " ")
-    if node:type() == "inline" then text = text:gsub(" #+$", "") end
+    local title = vim.trim(vim.treesitter.get_node_text(node, source)):gsub("%s+", " ")
+    if node:type() == "inline" then title = title:gsub(" #+$", "") end
     local container = heading:parent()
     while container and container:type() == "section" do
       container = container:parent()
@@ -21,7 +24,8 @@ function M.items()
     table.insert(items, {
       buf = buf,
       pos = { row + 1, 0 },
-      text = text,
+      text = title,
+      setext = heading:type() == "setext_heading",
       level = level,
       body = heading:end_() + 1,
       nested = not container or container:type() ~= "document",
@@ -110,6 +114,48 @@ function M.move(step)
   vim.cmd.normal { args = { "zv" }, bang = true }
 end
 
+-- 先在内存里调整整节，遇到越界的子标题时不写入任何修改。正文、引用、代码保持原样。
+function M.shift(step)
+  local api = vim.api
+  local current = vim.b.ts_highlight and M.current()
+  if not current then return vim.notify "No section here" end
+  local start = current.pos[1] - 1
+  local lines = api.nvim_buf_get_lines(0, start, current.last, false)
+  local row, col = unpack(api.nvim_win_get_cursor(0))
+  -- 从后往前处理，去掉下划线行不会改变前面标题的位置。
+  local items = cache[api.nvim_get_current_buf()].items
+  for i = #items, 1, -1 do
+    local item = items[i]
+    local at = item.pos[1] - start
+    if at < 1 then break end
+    if item.pos[1] <= current.last then
+      local level = item.level + step
+      if level < 1 or level > 6 then
+        return vim.notify("Heading levels must stay between 1 and 6", vim.log.levels.WARN)
+      end
+      if not item.setext then
+        lines[at] = lines[at]:gsub("^(%s*)#+", "%1" .. ("#"):rep(level))
+        if row == item.pos[1] then col = math.max(0, col + step) end
+      elseif level <= 2 then
+        local underline = item.body - start - 1
+        lines[underline] = lines[underline]:gsub("[=-]", level == 1 and "=" or "-")
+      else
+        -- 下划线只有两级。多行标题无法无损改为井号式，整次取消。
+        if item.body ~= item.pos[1] + 2 then
+          return vim.notify("Cannot convert a multiline heading to level 3", vim.log.levels.WARN)
+        end
+        lines[at] = lines[at]:gsub("^(%s*)", "%1### ")
+        table.remove(lines, at + 1)
+        if row == item.pos[1] then col = col + 4 end
+        if row > item.pos[1] then row = row - 1 end
+      end
+    end
+  end
+  api.nvim_buf_set_lines(0, start, current.last, false, lines)
+  api.nvim_win_set_cursor(0, { row, col })
+  vim.cmd.normal { args = { "zv" }, bang = true }
+end
+
 -- 插入期间沿用最近的索引，离开插入模式后再刷新，避免每次按键都扫描文档。
 function M.path()
   local item = M.current(vim.fn.mode():sub(1, 1) == "i")
@@ -126,22 +172,33 @@ function M.path()
 end
 
 -- 常用 Markdown 标题锚点：保留中文和连字符，移除标点，空格转为连字符。
-function M.find(fragment)
-  if vim.bo.filetype ~= "markdown" or not vim.b.ts_highlight then return end
+function M.anchors(source)
+  local items = M.items(source)
   local used = {}
-  local target = vim.fn.tolower(fragment):gsub("%s+", "-")
-  for _, item in ipairs(M.items()) do
+  for _, item in ipairs(items) do
     local text = item.text:gsub("%[([^%]]+)%]%b()", "%1")
     local plain = vim.fn.substitute(text, [[\%(\k\|[- ]\)\@!.]], "", "g")
-    local base = vim.fn.tolower(vim.trim(plain)):gsub("%s+", "-")
+    local base = M.normalize(vim.trim(plain))
     -- 同名标题依次追加 -1、-2，跳过已经用过的锚点。
     local slug = base
     while used[slug] do
       used[base] = used[base] + 1
       slug = base .. "-" .. used[base]
     end
-    if slug == target then return item.pos[1] end
+    item.slug = slug
     used[slug] = 0
+  end
+  return items
+end
+
+-- 跳转和反向链接按同一规则比较锚点。
+function M.normalize(fragment) return (vim.fn.tolower(fragment):gsub("%s+", "-")) end
+
+function M.find(fragment)
+  if vim.bo.filetype ~= "markdown" or not vim.b.ts_highlight then return end
+  local target = M.normalize(fragment)
+  for _, item in ipairs(M.anchors()) do
+    if item.slug == target then return item.pos[1] end
   end
 end
 
