@@ -7,15 +7,85 @@ function M.items()
   local tree = vim.treesitter.get_parser(buf, "markdown"):parse()[1]
   local query = assert(vim.treesitter.query.get("markdown", "headings"))
   local items = {}
-  for id, node in query:iter_captures(tree:root(), buf) do
+  for id, heading in query:iter_captures(tree:root(), buf) do
     local level = tonumber(query.captures[id]:sub(2))
+    local node = heading:field("heading_content")[1] or heading:named_child(0)
     -- 合并跨行标题，去掉井号式标题末尾可选的闭合标记。
     local text = vim.trim(vim.treesitter.get_node_text(node, buf)):gsub("%s+", " ")
     if node:type() == "inline" then text = text:gsub(" #+$", "") end
-    local row = node:start()
-    table.insert(items, { buf = buf, pos = { row + 1, 0 }, text = text, level = level })
+    local container = heading:parent()
+    while container and container:type() == "section" do
+      container = container:parent()
+    end
+    local row = heading:start()
+    table.insert(items, {
+      buf = buf,
+      pos = { row + 1, 0 },
+      text = text,
+      level = level,
+      body = heading:end_() + 1,
+      nested = not container or container:type() ~= "document",
+    })
   end
   return items
+end
+
+-- 井号标题和下划线标题统一按层级划分，引用和列表内部的标题不截断外层章节。
+local cache = {}
+vim.api.nvim_create_autocmd("BufUnload", {
+  callback = function(event) cache[event.buf] = nil end,
+})
+
+local function sections(buf, tick)
+  local items, stack = {}, {}
+  local last = vim.api.nvim_buf_line_count(buf)
+  for _, item in ipairs(M.items()) do
+    if not item.nested then
+      while #stack > 0 and stack[#stack].level >= item.level do
+        table.remove(stack).last = item.pos[1] - 1
+      end
+      item.last = last
+      item.parent = stack[#stack]
+      table.insert(stack, item)
+      table.insert(items, item)
+    end
+  end
+  cache[buf] = { tick = tick, items = items }
+  return items
+end
+
+-- 只在正文改动后重建索引。移动光标时二分查找最近的标题。
+function M.current(reuse)
+  local buf = vim.api.nvim_get_current_buf()
+  local tick = vim.api.nvim_buf_get_changedtick(buf)
+  local entry = cache[buf]
+  local items = entry and (reuse or entry.tick == tick) and entry.items or sections(buf, tick)
+  local row = vim.fn.line "."
+  local lo, hi = 1, #items
+  while lo <= hi do
+    local mid = math.floor((lo + hi) / 2)
+    if items[mid].pos[1] <= row then
+      lo = mid + 1
+    else
+      hi = mid - 1
+    end
+  end
+  return items[hi]
+end
+
+-- 插入期间沿用最近的索引，离开插入模式后再刷新，避免每次按键都扫描文档。
+function M.path()
+  local item = M.current(vim.fn.mode():sub(1, 1) == "i")
+  if not item then return "" end
+  if not item.path then
+    local titles, node = {}, item
+    while node do
+      table.insert(titles, 1, node.text)
+      node = node.parent
+    end
+    item.path = "  › " .. table.concat(titles, " › ")
+  end
+  return item.path
 end
 
 -- 常用 Markdown 标题锚点：保留中文和连字符，移除标点，空格转为连字符。

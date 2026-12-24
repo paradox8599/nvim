@@ -44,6 +44,25 @@ vim.opt.showmode = false
 -- 在默认状态栏左侧显示模式标签。
 vim.opt.statusline:prepend "%{%v:lua.require'ui.statusline'.mode()%}"
 
+-- 文件名与右侧信息之间显示章节路径。限制宽度，长路径优先保留最内层标题。
+vim.o.statusline = vim.o.statusline:gsub(
+  "%%=",
+  function() return "%.36{v:lua.require'ui.statusline'.section()}%=" end,
+  1
+)
+
 return {
   mode = function() return labels[vim.fn.mode()] or labels.n end,
+  -- 窄终端、特殊缓冲区和关闭了语法树的大文件不展示章节。
+  section = function()
+    if
+      vim.bo.filetype ~= "markdown"
+      or vim.o.columns < 80
+      or vim.bo.buftype ~= ""
+      or not vim.b.ts_highlight
+    then
+      return ""
+    end
+    return require("languages.markdown_headings").path()
+  end,
 }

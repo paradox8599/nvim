@@ -11,6 +11,7 @@ local spec = {
   { "<leader>f", group = "Find" },
   { "<leader>g", group = "Git", mode = "nx" },
   { "<leader>l", group = "LSP", mode = "nx" },
+  { "<leader>m", group = "Markdown", mode = "nx" },
   { "<leader>u", group = "UI" },
   { "<C-g>", group = "Surround", mode = "i" },
   { "[", group = "Previous", mode = "nxo" },
@@ -38,6 +39,22 @@ local spec = {
 
 -- 所有模式自动识别前缀。提前提示 d、c、y，避免先等待 ds、cs、ys 的映射超时。
 local triggers = { { "<auto>", mode = "nixsotc" } }
+-- 展开 yi、da 等菜单时补上当前文件的局部文本对象，说明直接取自操作符映射。
+local function objects(op, prefix)
+  local items = {}
+  for _, key in ipairs(vim.api.nvim_buf_get_keymap(0, "o")) do
+    if key.desc and #key.lhs == 2 and key.lhs:sub(1, 1) == prefix then
+      -- 动态菜单只返回最后一键，执行时补回操作符、寄存器和文本对象前缀。
+      local function run()
+        local reg = vim.v.register == '"' and "" or '"' .. vim.v.register
+        vim.api.nvim_feedkeys(reg .. op .. key.lhs, "mit", false)
+      end
+      table.insert(items, { key.lhs:sub(2), run, desc = key.desc })
+    end
+  end
+  return items
+end
+
 -- 普通模式下的操作符也沿用 which-key 的移动和文本对象预设。
 local presets = require "which-key.plugins.presets"
 for op, line in pairs { d = "Delete line", c = "Change line", y = "Yank line" } do
@@ -46,7 +63,11 @@ for op, line in pairs { d = "Delete line", c = "Change line", y = "Yank line" } 
   table.insert(spec, { op .. "g", group = "Motions" })
   for _, items in ipairs { presets.motions, presets.text_objects } do
     for _, item in ipairs(items) do
-      table.insert(spec, { op .. item[1], desc = item.desc, group = item.group })
+      local hint = { op .. item[1], desc = item.desc, group = item.group }
+      if item[1] == "i" or item[1] == "a" then
+        hint.expand = function() return objects(op, item[1]) end
+      end
+      table.insert(spec, hint)
     end
   end
 end
