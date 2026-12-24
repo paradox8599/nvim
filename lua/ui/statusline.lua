@@ -44,15 +44,35 @@ vim.opt.showmode = false
 -- 在默认状态栏左侧显示模式标签。
 vim.opt.statusline:prepend "%{%v:lua.require'ui.statusline'.mode()%}"
 
--- 文件名与右侧信息之间显示章节路径。限制宽度，长路径优先保留最内层标题。
+-- 左侧章节路径优先保留最内层标题，右侧在行列位置等信息前显示搜索计数。
 vim.o.statusline = vim.o.statusline:gsub(
   "%%=",
-  function() return "%.36{v:lua.require'ui.statusline'.section()}%=" end,
+  function()
+    return "%.36{v:lua.require'ui.statusline'.section()}%=%{v:lua.require'ui.statusline'.search()}"
+  end,
   1
 )
 
+local last_buf, last_tick, last_pattern
 return {
   mode = function() return labels[vim.fn.mode()] or labels.n end,
+  -- 跟随搜索高亮，Esc 清除。编辑时暂停统计，输入新搜索时隐藏上次的结果。
+  search = function()
+    if vim.v.hlsearch == 0 or vim.bo.buftype ~= "" then return "" end
+    if vim.fn.mode():find "^[icR]" then return "" end
+
+    -- n / N 会更新原生计数，但换文件、编辑或新搜索失败时可能仍是旧结果。
+    local buf, tick, pattern = vim.api.nvim_get_current_buf(), vim.b.changedtick, vim.fn.getreg "/"
+    local refresh = buf ~= last_buf or tick ~= last_tick or pattern ~= last_pattern
+    last_buf, last_tick, last_pattern = buf, tick, pattern
+    local ok, count = pcall(vim.fn.searchcount, { recompute = refresh, timeout = 10 })
+    if not ok or not count.total or count.total == 0 then return "" end
+    if count.incomplete == 1 then return "[?/??]" end
+
+    -- 超过 maxsearchcount 后只知道下限，避免把上限当作实际总数。
+    local function display(n) return n > count.maxcount and ">" .. count.maxcount or n end
+    return ("[%s/%s]"):format(display(count.current), display(count.total))
+  end,
   -- 窄终端、特殊缓冲区和关闭了语法树的大文件不展示章节。
   section = function()
     if
