@@ -20,6 +20,16 @@ local function read(path)
   return text
 end
 
+-- 只识别 pyproject.toml 里的 [tool.工具名] 及其子段，避免误把其他工具的配置当成预设。
+local function tool_sections(path)
+  local toml = "\n" .. read(path)
+  local sections = {}
+  for name in toml:gmatch "\n%s*%[tool%.([%w_%-]+)[%.%]]" do
+    sections[name] = true
+  end
+  return sections, toml
+end
+
 -- Python 默认用 ty 做类型分析，Ruff 检查和格式化。项目指定 Black 时保留 Ruff 检查。
 function M.python(dir)
   local path = find(dir, { "ty.toml", "pyrefly.toml", "pyrightconfig.json", "pyproject.toml" })
@@ -33,11 +43,7 @@ function M.python(dir)
     tools.server = "pyrefly"
   elseif file == "pyproject.toml" then
     -- 多个配置段共存时按这里的顺序选，不受 TOML 中的书写顺序影响。
-    local sections = {}
-    local toml = "\n" .. read(path)
-    for name in toml:gmatch "\n%s*%[tool%.([%w_%-]+)[%.%]]" do
-      sections[name] = true
-    end
+    local sections, toml = tool_sections(path)
     for _, name in ipairs { "ty", "basedpyright", "pyrefly", "pyright" } do
       if sections[name] then
         tools.server = name
@@ -51,12 +57,43 @@ function M.python(dir)
   return tools
 end
 
--- Web 格式化优先服从最近的项目配置。复用 Conform 对 .prettierrc 和 package.json 等的识别。
-local function web(dir, buf, default)
-  -- 即使尚未安装 Prettier，Conform 也能从目标缓冲区查到配置目录。
+-- 复用 Conform 对 .prettierrc 和 package.json 等的识别，同时返回仓库边界。
+local function prettier_root(dir, buf)
   local prettier = require("languages.format").get_formatter_info("prettier", buf).cwd
   local root = vim.fs.root(dir, ".git")
   if root and prettier and #prettier < #root then prettier = nil end
+  return prettier, root
+end
+
+-- Markdown 从文档所在目录向上查找。同目录优先 rumdl，其次 mdformat、Prettier。
+function M.markdown(dir, buf)
+  local prettier, root = prettier_root(dir, buf)
+  vim.b[buf].rumdl_config = nil
+  for parent in vim.fs.parents(vim.api.nvim_buf_get_name(buf)) do
+    -- 记录命中的配置路径，让格式化与工具选择使用同一份配置。
+    for _, name in ipairs { ".rumdl.toml", "rumdl.toml", ".config/rumdl.toml", "pyproject.toml" } do
+      local path = vim.fs.joinpath(parent, name)
+      if
+        vim.fn.filereadable(path) == 1
+        and (name ~= "pyproject.toml" or tool_sections(path).rumdl)
+      then
+        vim.b[buf].rumdl_config = path
+        return { format = "rumdl" }
+      end
+    end
+    if vim.fn.filereadable(vim.fs.joinpath(parent, ".mdformat.toml")) == 1 then
+      return { format = "mdformat" }
+    end
+    if parent == prettier then return { format = "prettier" } end
+    if parent == root then break end
+  end
+  -- 没有项目约定时只使用 rumdl 格式化，不启用检查器。
+  return { format = "rumdl" }
+end
+
+-- Web 格式化优先服从最近的项目配置。
+local function web(dir, buf, default)
+  local prettier = prettier_root(dir, buf)
   local biome = find(dir, { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" })
   if not biome or (prettier and #prettier > #vim.fs.dirname(biome)) then
     return { format = prettier and "prettier" or default }

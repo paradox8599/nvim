@@ -66,6 +66,8 @@ require("mason-lspconfig").setup {
   automatic_enable = {
     exclude = {
       "stylua",
+      -- Markdown 只用 rumdl 的 fmt 命令，安装后不启动检查服务。
+      "rumdl",
       "emmylua_ls",
       "vtsls",
       "ts_ls",
