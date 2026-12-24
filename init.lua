@@ -12,6 +12,9 @@ require "ui.conflicts"
 -- 启用内置的命令行和消息界面。
 require "ui.messages"
 
+-- 通用输入框和选择菜单居中显示。
+require "ui.prompts"
+
 -- 在原生状态栏左侧显示当前模式。
 require "ui.statusline"
 
@@ -33,7 +36,7 @@ require "plugins.editing"
 -- 根据当前文件和项目配置选择语言服务、检查器和手动格式化工具。
 require "languages"
 
--- 注册 Space f 开头的搜索快捷键，首次搜索时加载 Snacks Picker。
+-- 注册 Space f 开头的搜索快捷键，按需加载 Snacks Picker。
 require "plugins.search"
 
 -- 注册文件树快捷键，首次打开侧栏时加载 Neo-tree。

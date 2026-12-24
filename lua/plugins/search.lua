@@ -2,7 +2,7 @@
 
 local map = require "lib.map"
 
--- 首次搜索才加载 Picker，保留原生选择菜单。
+-- 搜索和通用选择菜单共用按需加载的 Picker。
 local function pick(source, opts) require("plugins.snacks").picker.pick(source, opts) end
 
 -- 按文件名模糊搜索。在 Git 仓库根目录也列出隐藏文件，仍遵守忽略规则。
