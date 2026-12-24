@@ -1,4 +1,4 @@
--- 文件、全文、诊断和快捷键搜索。Space f 只作快捷键前缀。
+-- 文件、全文、符号、诊断和快捷键搜索。Space f 只作快捷键前缀。
 
 local map = require "lib.map"
 
@@ -29,6 +29,10 @@ map("n", "<leader>fc", function() pick "grep_word" end, "Find word under cursor"
 map("n", "<leader>fb", function() pick "buffers" end, "Find buffers")
 -- 查找最近打开过的文件，包括上次退出前编辑过的文件。
 map("n", "<leader>fo", function() pick "recent" end, "Find recent files")
+-- 按名称筛选当前文件中的函数、类等符号，保留原生 gO 列表。
+map("n", "<leader>fs", function() pick "lsp_symbols" end, "Find document symbols")
+-- 大写 S 在整个工作区查找符号，输入时由语言服务器实时查询。
+map("n", "<leader>fS", function() pick "lsp_workspace_symbols" end, "Find workspace symbols")
 -- 在当前文件的诊断中筛选并跳转。
 map("n", "<leader>fd", function() pick "diagnostics_buffer" end, "Find buffer diagnostics")
 -- 大写 D 搜索当前工作目录内已有的诊断，不触发额外的项目扫描。
