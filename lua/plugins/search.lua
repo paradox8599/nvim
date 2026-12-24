@@ -7,18 +7,7 @@ local function pick(source, opts) require("plugins.snacks").picker.pick(source, 
 
 -- 按需读取当前缓冲区的 Markdown 标题，预览和跳转也使用未保存的内容。
 local function headings()
-  local buf = vim.api.nvim_get_current_buf()
-  local tree = vim.treesitter.get_parser(buf, "markdown"):parse()[1]
-  local query = assert(vim.treesitter.query.get("markdown", "headings"))
-  local items = {}
-  for id, node in query:iter_captures(tree:root(), buf) do
-    local level = tonumber(query.captures[id]:sub(2))
-    -- 合并跨行标题，去掉井号式标题末尾可选的闭合标记。
-    local text = vim.trim(vim.treesitter.get_node_text(node, buf)):gsub("%s+", " ")
-    if node:type() == "inline" then text = text:gsub(" #+$", "") end
-    local row = node:start()
-    table.insert(items, { buf = buf, pos = { row + 1, 0 }, text = text, level = level })
-  end
+  local items = require("languages.markdown_headings").items()
   if #items == 0 then return vim.notify "当前文档没有标题" end
   pick("markdown_headings", {
     items = items,

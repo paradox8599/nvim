@@ -17,7 +17,11 @@ map(
   { buf = 0, expr = true }
 )
 
--- 切换文件类型时恢复窗口选项，formatoptions 已由内置 Markdown 插件恢复。
+-- 普通模式回车跟随链接。保留 gx、gf、gF 和插入模式的回车行为。
+map("n", "<CR>", require "languages.markdown_link", "Follow Markdown link or move down", 0)
+
+-- 切换文件类型时恢复窗口选项与按键，formatoptions 已由内置 Markdown 插件恢复。
 vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "")
   .. "\nsetlocal linebreak< breakindentopt<"
   .. "\nsilent! nunmap <buffer> o"
+  .. "\nsilent! nunmap <buffer> <CR>"
