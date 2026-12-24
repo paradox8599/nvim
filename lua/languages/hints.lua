@@ -1,0 +1,147 @@
+-- Inlay Hints：整个会话共用开关和显示范围，默认只显示各窗口光标所在行。
+local api = vim.api
+local map = require "lib.map"
+local enabled, full = true, false
+local method = "textDocument/inlayHint"
+local group = api.nvim_create_augroup("line_hints", { clear = true })
+local lines = {}
+
+-- 移动到其他行、切换文件或关闭提示时，取消旧请求并清除对应窗口的提示。
+local function clear(win)
+  local state = lines[win]
+  if not state then return end
+  lines[win] = nil
+  if state.cancel then state.cancel() end
+  if api.nvim_buf_is_loaded(state.buf) then
+    api.nvim_buf_clear_namespace(state.buf, state.ns, 0, -1)
+  end
+end
+
+-- 语言服务可以返回纯文本或分段标签。按服务使用的字符编码换算字节列。
+local function render(state, client, hints)
+  local buf, row = state.buf, state.row
+  local line = api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+  for _, hint in ipairs(hints) do
+    if hint.position.line == row then
+      local text = hint.label
+      if type(text) == "table" then
+        text = table.concat(vim.tbl_map(function(part) return part.value end, text))
+      end
+      if hint.paddingLeft then text = " " .. text end
+      if hint.paddingRight then text = text .. " " end
+      local col = vim.str_byteindex(line, client.offset_encoding, hint.position.character, false)
+      api.nvim_buf_set_extmark(buf, state.ns, row, col, {
+        virt_text_pos = "inline",
+        virt_text = { { text, "LspInlayHint" } },
+      })
+    end
+  end
+end
+
+-- 同行移动不重复查询。快速换行或连续输入时，只请求停留 100 毫秒后的那一行。
+local function update(win)
+  local buf = api.nvim_win_get_buf(win)
+  local row = api.nvim_win_get_cursor(win)[1] - 1
+  local tick = api.nvim_buf_get_changedtick(buf)
+  local last = lines[win]
+  if last and last.buf == buf and last.row == row and last.tick == tick then return end
+  clear(win)
+  local ns = last and last.ns
+  if not last or last.buf ~= buf then
+    if #vim.lsp.get_clients { bufnr = buf, method = method } == 0 then return end
+    -- 同一文件分屏时，每个窗口只看到自己光标所在行的提示。
+    ns = api.nvim_create_namespace("line_hints:" .. win)
+    api.nvim__ns_set(ns, { wins = { win } })
+  end
+  local state = { buf = buf, row = row, tick = tick, ns = ns }
+  lines[win] = state
+  vim.defer_fn(function()
+    if lines[win] ~= state or not api.nvim_buf_is_loaded(buf) then return end
+    if api.nvim_buf_get_changedtick(buf) ~= tick then return end
+    local _, cancel = vim.lsp.buf_request(buf, method, {
+      textDocument = vim.lsp.util.make_text_document_params(buf),
+      range = { start = { line = row, character = 0 }, ["end"] = { line = row + 1, character = 0 } },
+    }, function(err, hints, ctx)
+      if err or not hints or lines[win] ~= state then return end
+      if not api.nvim_buf_is_loaded(buf) or api.nvim_buf_get_changedtick(buf) ~= tick then
+        return
+      end
+      local client = vim.lsp.get_client_by_id(ctx.client_id)
+      if client then render(state, client, hints) end
+    end)
+    state.cancel = cancel
+  end, 100)
+end
+
+-- 只有当前行模式需要监听光标，切换范围或关闭时解除监听。
+local function watch()
+  api.nvim_clear_autocmds { group = group }
+  for win in pairs(lines) do
+    clear(win)
+  end
+  if not enabled or full then return end
+
+  -- 只在切换窗口、文件或语言服务时检查能力，普通移动跳过不支持提示的窗口。
+  api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
+    group = group,
+    callback = function() update(api.nvim_get_current_win()) end,
+  })
+  api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+    group = group,
+    callback = function()
+      local win = api.nvim_get_current_win()
+      if lines[win] then update(win) end
+    end,
+  })
+  api.nvim_create_autocmd("WinClosed", {
+    group = group,
+    callback = function(event) clear(tonumber(event.match)) end,
+  })
+  -- 编辑时同步更新显示同一缓冲区的其他分屏。
+  api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP" }, {
+    group = group,
+    callback = function(event)
+      for win, state in pairs(lines) do
+        if state.buf == event.buf then update(win) end
+      end
+    end,
+  })
+  -- 断开事件触发时服务仍在列表中，等它退出后再检查。
+  api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
+    group = group,
+    callback = function(event)
+      vim.schedule(function()
+        if not enabled or full or not api.nvim_buf_is_loaded(event.buf) then return end
+        for _, win in ipairs(vim.fn.win_findbuf(event.buf)) do
+          clear(win)
+          update(win)
+        end
+      end)
+    end,
+  })
+  for _, win in ipairs(api.nvim_list_wins()) do
+    update(win)
+  end
+end
+watch()
+
+-- 原生开关只用于全文件模式，启动时无需提前初始化 LSP。
+local function apply()
+  vim.lsp.inlay_hint.enable(enabled and full)
+  watch()
+end
+
+-- 小写 h 只切换显示范围，不改变全局开关。
+map("n", "<leader>lh", function()
+  full = not full
+  if enabled then apply() end
+  vim.notify("行内提示范围：" .. (full and "全文件" or "当前行"))
+end, "Toggle inlay hints: current line or full file")
+
+-- 大写 H 全局开关，再次开启时沿用上次的显示范围。
+map("n", "<leader>lH", function()
+  enabled = not enabled
+  apply()
+  local status = enabled and (full and "全文件" or "当前行") or "已关闭"
+  vim.notify("行内提示：" .. status)
+end, "Toggle inlay hints globally")

@@ -7,6 +7,9 @@ require "languages.completion"
 -- 在光标所在行下方展开诊断详情。
 require "languages.diagnostics"
 
+-- 默认显示当前行的类型和参数提示，所有文件共用显示设置。
+require "languages.hints"
+
 -- 仅在语言服务支持时启用引用高亮和对应的代码跳转。
 require "languages.navigation"
 
