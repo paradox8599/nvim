@@ -135,13 +135,13 @@ end
 map("n", "<leader>lh", function()
   full = not full
   if enabled then apply() end
-  vim.notify("行内提示范围：" .. (full and "全文件" or "当前行"))
+  vim.notify("Inlay hint scope: " .. (full and "entire file" or "current line"))
 end, "Toggle inlay hints: current line or full file")
 
 -- 大写 H 全局开关，再次开启时沿用上次的显示范围。
 map("n", "<leader>lH", function()
   enabled = not enabled
   apply()
-  local status = enabled and (full and "全文件" or "当前行") or "已关闭"
-  vim.notify("行内提示：" .. status)
+  local status = enabled and (full and "entire file" or "current line") or "off"
+  vim.notify("Inlay hints: " .. status)
 end, "Toggle inlay hints globally")

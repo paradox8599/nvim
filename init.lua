@@ -12,6 +12,9 @@ require "ui.conflicts"
 -- 启用内置的命令行和消息界面。
 require "ui.messages"
 
+-- 普通通知和后台任务共用右下角的单行提示。
+require "ui.feedback"
+
 -- 通用输入框和选择菜单居中显示。
 require "ui.prompts"
 

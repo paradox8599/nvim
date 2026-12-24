@@ -32,7 +32,7 @@ local function follow(url)
   if path ~= "" then
     path = vim.fs.abspath(vim.uri.decode(path), { cwd = vim.fn.expand "%:p:h" })
     if vim.fn.filereadable(path) == 0 then
-      return vim.notify("无法读取文件：" .. path, vim.log.levels.WARN)
+      return vim.notify("Cannot read file: " .. path, vim.log.levels.WARN)
     end
     -- 通过缓冲区编号打开，文件名中的空格和特殊字符按字面处理。
     local buf = vim.fn.bufadd(path)
@@ -48,7 +48,7 @@ local function follow(url)
   local row = tonumber(fragment:match "^L(%d+)$")
     or require("languages.markdown_headings").find(fragment)
   if not row or row < 1 or row > api.nvim_buf_line_count(0) then
-    return vim.notify("找不到跳转位置：#" .. fragment, vim.log.levels.WARN)
+    return vim.notify("Link target not found: #" .. fragment, vim.log.levels.WARN)
   end
   vim.cmd.normal {
     args = { row .. "G0zvzz" },
@@ -66,7 +66,7 @@ return function()
     local _, err = vim.ui.open(url)
     if err then vim.notify(err, vim.log.levels.WARN) end
   elseif url:match "^%a[%w+.-]+:" then
-    vim.notify("其他协议请用 gx 打开", vim.log.levels.INFO)
+    vim.notify("Use gx to open this link", vim.log.levels.INFO)
   else
     follow(url)
   end

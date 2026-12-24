@@ -32,6 +32,9 @@ vim.api.nvim_create_autocmd("FileType", {
 -- 在语言服务启动前注册原生补全，普通文本也可使用单词补全。
 require "languages.completion"
 
+-- 按服务合并语言服务器上报的进度。
+require "languages.progress"
+
 -- 在光标所在行下方展开诊断详情。
 require "languages.diagnostics"
 
@@ -74,19 +77,3 @@ vim.api.nvim_create_autocmd("CmdUndefined", {
   pattern = { "Mason*", "LspInstall", "LspUninstall" },
   callback = function() require "languages.manager" end,
 })
-
--- 通过 :Format 或 Space lf 手动格式化，保存时不自动运行。
-vim.api.nvim_create_user_command("Format", function()
-  local format = (vim.b.language_tools or {}).format
-  if format == false then return vim.notify "项目已关闭格式化" end
-  if format then
-    -- 指定的工具暂时缺失也不切换风格，交给 Conform 提示。
-    require("languages.format").format { formatters = { format }, async = true }
-    return
-  end
-  -- 没有独立格式化器时只调用一个支持格式化的语言服务器。
-  local clients = vim.lsp.get_clients { bufnr = 0, method = "textDocument/formatting" }
-  table.sort(clients, function(a, b) return a.name < b.name end)
-  if not clients[1] then return vim.notify "当前文件没有可用的格式化器" end
-  vim.lsp.buf.format { id = clients[1].id, async = true }
-end, { desc = "Format buffer with the selected project tool" })

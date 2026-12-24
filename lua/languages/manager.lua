@@ -9,6 +9,28 @@ vim.pack.add({
 require("mason").setup()
 local registry = require "mason-registry"
 
+-- 预设自动安装和 :Mason 手动安装共用一条进度提示，按包名区分并发任务。
+local feedback = require "ui.feedback"
+local installing = {}
+registry:on("package:install:handle", function(handle)
+  local name = handle.package.name
+  installing[name] = feedback.start("Mason · Installing " .. name)
+end)
+
+-- 安装器可能在异步回调中结束，切回主循环再更新界面。
+local function installed(pkg, err)
+  local task = installing[pkg.name]
+  if not task then return end
+  installing[pkg.name] = nil
+  local status = err and "Failed to install " or "Installed "
+  feedback.finish(task, "Mason · " .. status .. pkg.name, err)
+end
+registry:on("package:install:success", vim.schedule_wrap(function(pkg) installed(pkg) end))
+registry:on(
+  "package:install:failed",
+  vim.schedule_wrap(function(pkg) installed(pkg, "See :MasonLog") end)
+)
+
 require "languages.lsp"
 
 local M = {}
@@ -25,7 +47,7 @@ function M.install(name, on_done)
     local ok, pkg = pcall(registry.get_package, name)
     if not ok then
       vim.notify(
-        "Mason 找不到 " .. name .. "，可用 :MasonUpdate 刷新目录",
+        "Mason · Package not found: " .. name .. ". Run :MasonUpdate",
         vim.log.levels.WARN
       )
       if on_done then on_done(false) end
@@ -46,9 +68,6 @@ function M.install(name, on_done)
     pkg:install(
       {},
       vim.schedule_wrap(function(success)
-        if not success then
-          vim.notify(name .. " 安装失败，详见 :MasonLog", vim.log.levels.WARN)
-        end
         if on_done then on_done(success) end
       end)
     )

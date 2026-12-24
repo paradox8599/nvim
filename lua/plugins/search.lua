@@ -8,7 +8,7 @@ local function pick(source, opts) require("plugins.snacks").picker.pick(source, 
 -- 按需读取当前缓冲区的 Markdown 标题，预览和跳转也使用未保存的内容。
 local function headings()
   local items = require("languages.markdown_headings").items()
-  if #items == 0 then return vim.notify "当前文档没有标题" end
+  if #items == 0 then return vim.notify "No headings in this document" end
   pick("markdown_headings", {
     items = items,
     -- 预览始终展开，保留编辑窗口原来的折叠状态。
@@ -48,6 +48,8 @@ map("n", "<leader>fw", function() pick "grep" end, "Find text")
 map("n", "<leader>fc", function() pick "grep_word" end, "Find word under cursor")
 -- 在已打开的缓冲区中筛选。
 map("n", "<leader>fb", function() pick "buffers" end, "Find buffers")
+-- 回看通知和完整的错误信息，不记录进度动画的中间帧。
+map("n", "<leader>fn", function() pick "notifications" end, "Find notification history")
 -- 查找最近打开过的文件，包括上次退出前编辑过的文件。
 map("n", "<leader>fo", function() pick "recent" end, "Find recent files")
 -- Markdown 搜索标题，其他文件搜索 LSP 符号；保留原生 gO 列表。

@@ -55,7 +55,7 @@ local function install()
       attempted[lang] = true
     end
     if err or not success then
-      vim.notify("部分 Tree-sitter 解析器未就绪，详见 :TSLog", vim.log.levels.WARN)
+      vim.notify("Some Tree-sitter parsers are unavailable. See :TSLog", vim.log.levels.WARN)
     end
     install()
   end))
@@ -80,7 +80,7 @@ api.nvim_create_autocmd("FileType", {
     if not lang then return end
     local ok, active = pcall(highlight, buf, lang)
     if not ok then
-      vim.notify(lang .. " 高亮加载失败，请检查 :TSUpdate", vim.log.levels.WARN)
+      vim.notify(lang .. " · Highlighting failed. Try :TSUpdate", vim.log.levels.WARN)
       return
     end
     -- 离线时每种语言只尝试一次，手动装好后仍可直接启用。
