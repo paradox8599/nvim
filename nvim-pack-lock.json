@@ -13,6 +13,11 @@
       "src": "https://github.com/lewis6991/gitsigns.nvim",
       "version": "2.0.0 - 3.0.0"
     },
+    "grug-far.nvim": {
+      "rev": "2ae674a4e8decb5f5eee099d573fa551e8761f6b",
+      "src": "https://github.com/MagicDuck/grug-far.nvim",
+      "version": "1.0.0 - 2.0.0"
+    },
     "mason-lspconfig.nvim": {
       "rev": "a5671269a1ddfa7790cdf97c14e600e269da550f",
       "src": "https://github.com/mason-org/mason-lspconfig.nvim",

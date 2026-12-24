@@ -45,6 +45,9 @@ require "languages"
 -- 注册 Space f 开头的搜索快捷键，按需加载 Snacks Picker。
 require "plugins.search"
 
+-- 当前文件和项目范围的搜索替换。
+require "plugins.replace"
+
 -- 注册文件树快捷键，首次打开侧栏时加载 Neo-tree。
 require "plugins.tree"
 
