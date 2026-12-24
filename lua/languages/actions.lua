@@ -1,5 +1,8 @@
--- LSP 编辑操作。沿用原生 grn 和 gra，旧快捷键调用同一套内置功能。
+-- 语言相关的编辑操作。沿用原生 grn 和 gra，Space l 下集中放置常用快捷键。
 local map = require "lib.map"
+
+-- 按项目配置手动格式化当前文件。
+map("n", "<leader>lf", "<Cmd>Format<CR>", "Format buffer")
 
 -- 重命名光标下的符号及其引用。
 map("n", "<leader>lr", function() vim.lsp.buf.rename() end, "Rename symbol")

@@ -10,7 +10,7 @@ require "languages.diagnostics"
 -- 仅在语言服务支持时接管对应的代码跳转。
 require "languages.navigation"
 
--- 保留原生 LSP 编辑键，补充文件级操作和原来的 Space l 快捷键。
+-- 保留原生 LSP 编辑键，注册文件级操作和 Space l 快捷键。
 require "languages.actions"
 
 -- 只给磁盘上的普通文件选择预设。未列出的语言仍可通过 :LspInstall 自选。
@@ -44,7 +44,7 @@ vim.api.nvim_create_autocmd("CmdUndefined", {
   callback = function() require "languages.manager" end,
 })
 
--- 只手动格式化，不绑定快捷键，也不在保存时运行。
+-- 通过 :Format 或 Space lf 手动格式化，保存时不自动运行。
 vim.api.nvim_create_user_command("Format", function()
   local format = (vim.b.language_tools or {}).format
   if format == false then return vim.notify "项目已关闭格式化" end
