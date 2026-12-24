@@ -1,6 +1,9 @@
 -- 语言工具入口。空启动不扫描工具目录，首次编辑文件或使用安装命令时再加载。
 local presets = require "languages.presets"
 
+-- 在语言服务启动前注册原生补全，普通文本也可使用单词补全。
+require "languages.completion"
+
 -- 只给磁盘上的普通文件选择预设。未列出的语言仍可通过 :LspInstall 自选。
 vim.api.nvim_create_autocmd("FileType", {
   callback = function(event)
