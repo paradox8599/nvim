@@ -10,6 +10,7 @@ local spec = {
   { "<leader><leader>", group = "Undo" },
   { "<leader>f", group = "Find" },
   { "<leader>g", group = "Git", mode = "nx" },
+  { "<leader>l", group = "LSP", mode = "nx" },
   { "<C-g>", group = "Surround", mode = "i" },
   { "[", group = "Previous", mode = "nxo" },
   { "]", group = "Next", mode = "nxo" },

@@ -10,6 +10,9 @@ require "languages.diagnostics"
 -- 仅在语言服务支持时接管对应的代码跳转。
 require "languages.navigation"
 
+-- 保留原生 LSP 编辑键，补充文件级操作和原来的 Space l 快捷键。
+require "languages.actions"
+
 -- 只给磁盘上的普通文件选择预设。未列出的语言仍可通过 :LspInstall 自选。
 vim.api.nvim_create_autocmd("FileType", {
   callback = function(event)
