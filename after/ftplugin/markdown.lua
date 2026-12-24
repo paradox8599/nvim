@@ -7,43 +7,99 @@ vim.opt_local.breakindentopt:append "list:-1"
 -- J 合并两行中文时不额外插入空格，中英文之间保留原来的空格规则。
 vim.opt_local.formatoptions:append "B"
 
--- o 在列表和引用下续写，其他位置保留原生行为。
+-- 局部按键只注册一次。切换文件类型时同步撤销，避免遗留 Markdown 映射。
 local map = require "lib.map"
-map(
+vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "") .. "\nsetlocal linebreak< breakindentopt<"
+local function bind(modes, lhs, rhs, desc, expr)
+  for mode in modes:gmatch "." do
+    map(mode, lhs, rhs, desc, { buf = 0, expr = expr })
+    vim.b.undo_ftplugin = vim.b.undo_ftplugin .. ("\nsilent! %sunmap <buffer> %s"):format(mode, lhs)
+  end
+end
+
+-- o 在列表和引用下续写，其他位置保留原生行为。
+bind(
   "n",
   "o",
   require("languages.markdown_list").below,
   "Continue Markdown list or open line below",
-  { buf = 0, expr = true }
+  true
 )
-
 -- 普通模式回车跟随链接。保留 gx、gf、gF 和插入模式的回车行为。
 local link = require "languages.markdown_link"
-map("n", "<CR>", link.open, "Follow Markdown link or move down", 0)
--- 选中文字后，用剪贴板中的网页地址创建链接。
-map("x", "<leader>ml", link.wrap, "Link selection to clipboard URL", 0)
+bind("n", "<CR>", link.open, "Follow Markdown link or move down")
+-- 可视模式下应用行内样式，或用剪贴板地址创建链接。
+local style = require "languages.markdown_selection"
+bind("x", "<leader>mb", function() style "**" end, "Bold")
+bind("x", "<leader>mi", function() style "*" end, "Italic")
+bind("x", "<leader>ms", function() style "~~" end, "Strikethrough")
+bind("x", "<leader>mc", function() style "`" end, "Inline code")
+bind("x", "<leader>ml", function() style "link" end, "Link selection to clipboard URL")
 -- 仅对光标下的本地图片打开预览，q 或 Esc 关闭浮窗。
-map("n", "<leader>mi", link.preview, "Preview local image", 0)
+bind("n", "<leader>mi", link.preview, "Preview local image")
 -- 将剪贴板截图保存到文档旁的 assets/，插入相对路径。
-map(
+bind(
   "n",
   "<leader>mp",
   function() require "languages.markdown_paste"() end,
-  "Paste clipboard image",
-  0
+  "Paste clipboard image"
 )
 -- 手动检查相对路径、标题锚点和引用式链接，结果并入原生诊断。
-map("n", "<leader>mc", function() require "languages.markdown_check"() end, "Check local links", 0)
+bind("n", "<leader>mc", function() require "languages.markdown_check"() end, "Check local links")
 
--- 切换文件类型时恢复窗口选项与按键，formatoptions 已由内置 Markdown 插件恢复。
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "")
-  .. "\nsetlocal linebreak< breakindentopt<"
-  .. "\nsilent! nunmap <buffer> o"
-  .. "\nsilent! nunmap <buffer> <CR>"
-  .. "\nsilent! xunmap <buffer> <leader>ml"
-  .. "\nsilent! nunmap <buffer> <leader>mi"
-  .. "\nsilent! nunmap <buffer> <leader>mp"
-  .. "\nsilent! nunmap <buffer> <leader>mc"
+-- 章节整体上下移动，保留子标题层级。
+bind(
+  "n",
+  "<leader>mj",
+  function() require("languages.markdown_headings").move(1) end,
+  "Move section down"
+)
+bind(
+  "n",
+  "<leader>mk",
+  function() require("languages.markdown_headings").move(-1) end,
+  "Move section up"
+)
+
+-- 重命名时核对项目内的 Markdown 引用，未引用的图片只提供预览。
+bind(
+  "n",
+  "<leader>mr",
+  function() require("languages.markdown_assets").rename() end,
+  "Rename image and update links"
+)
+bind(
+  "n",
+  "<leader>mu",
+  function() require("languages.markdown_assets").unused() end,
+  "Find unreferenced images"
+)
+
+-- 小写 t 搜索当前文档，大写 T 搜索整个项目，包含未保存的任务。
+bind("n", "<leader>mt", function() require "languages.markdown_tasks"(false) end, "Find open tasks")
+bind(
+  "n",
+  "<leader>mT",
+  function() require "languages.markdown_tasks"(true) end,
+  "Find open tasks in project"
+)
+
+-- 仅手动统计正文，避免编辑时重复扫描长文档。
+bind(
+  "n",
+  "<leader>mw",
+  function() require "languages.markdown_stats"() end,
+  "Word count and reading time"
+)
+
+-- 在当前窗口切换英文拼写检查，忽略中日韩文字和代码块。
+bind("n", "<leader>ms", function()
+  vim.bo.spelllang = "en,cjk"
+  local win = vim.wo[0][0]
+  win.spell = not win.spell
+  vim.notify("English spell check: " .. (win.spell and "on" or "off"))
+end, "Toggle English spell check")
+vim.b.undo_ftplugin = vim.b.undo_ftplugin .. "\nsetlocal spell< spelllang<"
 
 -- ih/ah 选择章节，ic/ac 选择代码块。i 只选内容，a 包含标题或围栏。
 for key, desc in pairs {
@@ -52,16 +108,11 @@ for key, desc in pairs {
   ic = "Code block contents",
   ac = "Entire code block",
 } do
-  map(
-    { "x", "o" },
+  bind(
+    "xo",
     key,
     function() return require("languages.markdown_objects").motion(key) end,
     desc,
-    { buf = 0, expr = true }
+    true
   )
-  vim.b.undo_ftplugin = vim.b.undo_ftplugin
-    .. "\nsilent! xunmap <buffer> "
-    .. key
-    .. "\nsilent! ounmap <buffer> "
-    .. key
 end

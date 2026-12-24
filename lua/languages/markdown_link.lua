@@ -3,6 +3,9 @@ local api = vim.api
 local ts = vim.treesitter
 local M = {}
 
+-- 图片预览、跳转和批量重命名共用 Markdown 的转义规则。
+function M.unescape(raw) return (raw:gsub("^<(.*)>$", "%1"):gsub("\\(%p)", "%1")) end
+
 -- 只查正文的行内语法树，排除行内代码和围栏中的 Markdown 示例。
 local function destination(kind)
   local row, col = unpack(api.nvim_win_get_cursor(0))
@@ -19,8 +22,7 @@ local function destination(kind)
       for child in node:iter_children() do
         if child:type() == "link_destination" then
           -- 尖括号允许路径中有空格，反斜杠可转义括号等标点。
-          local url = ts.get_node_text(child, 0):gsub("^<(.*)>$", "%1")
-          return (url:gsub("\\(%p)", "%1"))
+          return M.unescape(ts.get_node_text(child, 0))
         end
       end
     end
@@ -75,26 +77,37 @@ function M.open()
   end
 end
 
--- 仅按键时预览当前本地图片。不为滚动文档下载远程资源，也不读取普通链接。
-function M.preview()
+-- 图片管理只识别与预览相同的本地图像格式。
+local formats = { "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "heic", "tiff" }
+function M.is_image(path) return vim.tbl_contains(formats, vim.fn.fnamemodify(path, ":e"):lower()) end
+
+function M.image_path()
   local src = vim.b.ts_highlight and destination "image"
   if not src or src:match "^%a[%w+.-]*:" or src:match "^//" then
-    return vim.notify "Place the cursor on a local Markdown image"
+    vim.notify "Place the cursor on a local Markdown image"
+    return
   end
   local path = vim.fs.abspath(vim.uri.decode(src:match "^[^#?]*"), { cwd = vim.fn.expand "%:p:h" })
-  local ext = vim.fn.fnamemodify(path, ":e"):lower()
-  if
-    not vim.tbl_contains(
-      { "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "heic", "tiff" },
-      ext
-    )
-  then
-    return vim.notify("Unsupported image format: " .. ext, vim.log.levels.WARN)
+  if not M.is_image(path) then
+    vim.notify("Unsupported image format: " .. path, vim.log.levels.WARN)
+    return
   end
   if vim.fn.filereadable(path) == 0 then
-    return vim.notify("Cannot read image: " .. path, vim.log.levels.WARN)
+    vim.notify("Cannot read image: " .. path, vim.log.levels.WARN)
+    return
   end
+  return vim.fs.normalize(path, { expand_env = false })
+end
 
+-- 仅按键时预览当前本地图片。不为滚动文档下载远程资源，也不读取普通链接。
+function M.preview()
+  local path = M.image_path()
+  if not path then return end
+  M.show_image(path)
+end
+
+function M.show_image(path)
+  local ext = vim.fn.fnamemodify(path, ":e"):lower()
   -- 终端能力由 Snacks 异步检测。缺少图形协议或格式转换工具时交给系统查看器。
   local snacks = require "plugins.snacks"
   local buf = api.nvim_get_current_buf()
@@ -115,33 +128,6 @@ function M.preview()
     }
     snacks.image.buf.attach(win.buf, { src = path })
   end)
-end
-
--- 只读取系统剪贴板中的单个网页地址。括号用尖括号包住，避免提前结束链接。
-function M.wrap()
-  local url = vim.trim(vim.fn.getreg "+")
-  if not url:lower():match "^https?://[^/%s]+" or url:find '[%s%c<>"]' then
-    return vim.notify("Copy an HTTP or HTTPS URL first", vim.log.levels.WARN)
-  end
-  if url:find "[()]" then url = "<" .. url .. ">" end
-
-  -- getregionpos 统一正反选和多字节字符的字节列。不修改寄存器或拆开多段正文。
-  local mode = vim.fn.mode()
-  local rows = vim.fn.getregionpos(vim.fn.getpos "v", vim.fn.getpos ".", {
-    type = mode,
-    exclusive = vim.o.selection == "exclusive",
-  })
-  if mode == vim.keycode "<C-v>" or #rows ~= 1 then
-    return vim.notify("Select text on a single line", vim.log.levels.WARN)
-  end
-  local start, stop = rows[1][1], rows[1][2]
-  local row, first, last = start[2] - 1, start[3] - 1, stop[3]
-  local label = api.nvim_get_current_line():sub(first + 1, last)
-  if not label:find "%S" then return end
-  label = label:gsub("([%[%]])", "\\%1")
-  vim.cmd.normal { args = { vim.keycode "<Esc>" }, bang = true }
-  api.nvim_buf_set_text(0, row, first, row, last, { "[" .. label .. "](" .. url .. ")" })
-  api.nvim_win_set_cursor(0, { row + 1, first })
 end
 
 return M

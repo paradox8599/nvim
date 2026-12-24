@@ -2,6 +2,33 @@
 
 local map = require "lib.map"
 
+-- 第一次显示普通文件时恢复上次离开的位置。跳过差异窗口和临时提交信息，
+-- 也不覆盖搜索、链接等已经指定的位置，不给 Ctrl-o 增加一次跳转。
+vim.api.nvim_create_autocmd("BufWinEnter", {
+  callback = function(event)
+    if event.buf ~= vim.api.nvim_get_current_buf() then return end
+    if vim.b[event.buf].position_checked or vim.bo.buftype ~= "" or event.file == "" then return end
+    vim.b[event.buf].position_checked = true
+    if
+      vim.wo.diff
+      or vim.bo.filetype:find "commit"
+      or vim.bo.filetype == "gitrebase"
+      or vim.bo.filetype == "xxd"
+      or event.file:find "://"
+    then
+      return
+    end
+    local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+    if row ~= 1 or col ~= 0 then return end
+    local last, offset = unpack(vim.api.nvim_buf_get_mark(event.buf, '"'))
+    if
+      (last > 1 or last == 1 and offset > 0) and last <= vim.api.nvim_buf_line_count(event.buf)
+    then
+      vim.cmd.normal { args = { 'g`"zv' }, bang = true }
+    end
+  end,
+})
+
 -- Tab 切换到下一个缓冲区，支持用数字指定步数，例如 2Tab。
 map("n", "<Tab>", function() vim.cmd.bnext { count = vim.v.count1 } end, "Next buffer")
 -- Shift-Tab 反向切换，首尾循环。
