@@ -76,6 +76,10 @@
       "src": "https://github.com/folke/snacks.nvim",
       "version": "2.0.0 - 3.0.0"
     },
+    "treesj": {
+      "rev": "9f349ba62c524f065d6f43254d731ddf8319b9bf",
+      "src": "https://github.com/Wansmer/treesj"
+    },
     "ultimate-autopair.nvim": {
       "rev": "6b58234de921437836efe27714b2026ed2ee235a",
       "src": "https://github.com/altermo/ultimate-autopair.nvim",

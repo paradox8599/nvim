@@ -26,3 +26,21 @@ local function dial(direction) require("plugins.dial").manipulate(direction, "no
 map("n", "<C-a>", function() dial "increment" end, "Increment or cycle forward")
 -- Ctrl-x 减少数值或反向切换。
 map("n", "<C-x>", function() dial "decrement" end, "Decrement or cycle backward")
+
+-- 首次使用时加载 TreeSJ，按光标所在的语法结构切换单行和多行。
+local treesj
+map("n", "<leader>j", function()
+  if not treesj then
+    vim.pack.add { "https://github.com/Wansmer/treesj" }
+    treesj = require "treesj"
+    treesj.setup {
+      -- 只绑定 Space j，保留 Space m 和 Space s 给 Markdown 和搜索替换。
+      use_default_keymaps = false,
+      -- 沿用旧配置，手动合行时允许超过默认的 120 列。
+      max_join_length = 99999,
+      -- 不占用原生的 . 重复编辑。
+      dot_repeat = false,
+    }
+  end
+  treesj.toggle()
+end, "Split or join code structure")
