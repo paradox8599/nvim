@@ -1,4 +1,4 @@
--- 文件与全文搜索。Space f 只作快捷键前缀，搜索范围默认是当前工作目录。
+-- 文件、全文和诊断搜索。Space f 只作快捷键前缀，搜索范围默认是当前工作目录。
 
 local map = require "lib.map"
 
@@ -29,3 +29,7 @@ map("n", "<leader>fc", function() pick "grep_word" end, "Find word under cursor"
 map("n", "<leader>fb", function() pick "buffers" end, "Find buffers")
 -- 查找最近打开过的文件，包括上次退出前编辑过的文件。
 map("n", "<leader>fo", function() pick "recent" end, "Find recent files")
+-- 在当前文件的诊断中筛选并跳转。
+map("n", "<leader>fd", function() pick "diagnostics_buffer" end, "Find buffer diagnostics")
+-- 大写 D 搜索当前工作目录内已有的诊断，不触发额外的项目扫描。
+map("n", "<leader>fD", function() pick "diagnostics" end, "Find diagnostics in working directory")
