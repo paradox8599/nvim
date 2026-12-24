@@ -10,6 +10,15 @@ vim.pack.add {
   },
 }
 
+-- 首次在普通缓冲区进入插入模式时加载自动配对，跳过搜索框等特殊窗口。
+vim.api.nvim_create_autocmd("InsertEnter", {
+  callback = function(event)
+    if vim.bo[event.buf].buftype ~= "" then return end
+    require "plugins.autopairs"
+    return true
+  end,
+})
+
 -- 普通模式下首次按 Ctrl-a 或 Ctrl-x 时加载 Dial，可视模式保留原生批量编号。
 local function dial(direction) require("plugins.dial").manipulate(direction, "normal") end
 

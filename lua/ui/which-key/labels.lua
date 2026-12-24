@@ -88,9 +88,27 @@ for symbol, name in pairs {
   labels[symbol] = "Around " .. name
 end
 
+-- Ultimate Autopair 会为同一按键列出多条规则，按首条规则归纳成一行。
+local pairs_labels = {
+  ["backspace key map"] = "Delete paired delimiters",
+  ["newline key map"] = "Dismiss completion or split pair on newline",
+  ["space key map"] = "Insert balanced spaces inside pair",
+  ["fastwarp key map"] = "Move closing delimiter forward",
+  ["reverse fastwarp key map"] = "Move closing delimiter backward",
+  ["close key map"] = "Close open pairs",
+}
+
 -- 按原始说明处理，避免用固定键名覆盖文件树等窗口的局部映射。
 return function(desc)
   if labels[desc] then return labels[desc] end
+  local rule = desc:match "^autopairs ([^\n]+)"
+  if rule then
+    if pairs_labels[rule] then return pairs_labels[rule] end
+    if rule:find "ambiguous" then return "Pair or skip quotes" end
+    if rule:find "<!%-%-" then return "Pair HTML comment delimiters" end
+    if rule:find "start pair" then return "Insert paired delimiters" end
+    if rule:find "end pair" then return "Insert or skip closing delimiter" end
+  end
   if desc:find "^Opens filepath or URI" then return "Open link or file externally" end
   local direction = desc:match "^Jump to the (%a+) diagnostic in the current buffer$"
   if direction then return direction:gsub("^.", string.upper) .. " diagnostic" end

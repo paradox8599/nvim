@@ -1,4 +1,4 @@
--- 插入模式使用原生补全。Ctrl-N/P 选择候选，Tab 和 Shift-Tab 沿用内置片段跳转。
+-- 原生补全。Ctrl-N/P 选择候选，Tab 和 Shift-Tab 跳转片段，回车见 plugins.autopairs。
 local map = require "lib.map"
 local menu = require "ui.completion"
 
@@ -52,12 +52,3 @@ map("i", "<C-y>", function()
   end
   return "<C-y>"
 end, "Accept selected or first completion", { expr = true })
-
--- 原生回车可能确认方向键选中的候选。先取消补全，保留手打内容再换行。
-map(
-  "i",
-  "<CR>",
-  function() return vim.fn.pumvisible() == 1 and "<C-e><CR>" or "<CR>" end,
-  "Dismiss completion and insert newline",
-  { expr = true }
-)
