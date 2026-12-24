@@ -9,6 +9,7 @@ local spec = {
   { "<leader>", group = "Shortcuts", mode = "nx" },
   { "<leader><leader>", group = "Undo" },
   { "<leader>f", group = "Find" },
+  { "<leader>b", group = "Buffer" },
   { "<leader>g", group = "Git", mode = "nx" },
   { "<leader>l", group = "LSP", mode = "nx" },
   { "<leader>m", group = "Markdown", mode = "nx" },

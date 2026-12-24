@@ -30,6 +30,9 @@ require "config.keymaps"
 -- 切换和关闭缓冲区，保留当前分屏布局。
 require "config.buffers"
 
+-- 对比磁盘版本，处理未保存编辑与外部修改之间的冲突。
+require "config.disk"
+
 -- 让 Ctrl-h/j/k/l 在 Neovim 分屏和 Herdr 面板之间移动。
 require "integrations.herdr"
 
