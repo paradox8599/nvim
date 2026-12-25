@@ -16,15 +16,19 @@ local function language(buf)
   -- CSV 和 TSV 使用 Neovim 内置的分列着色，跳过解析器加载和自动安装。
   local ft = vim.bo[buf].filetype
   if ft == "csv" or ft == "tsv" then return end
-  if not vim.b[buf].ts_highlight then return ts.language.get_lang(ft) end
+  return ts.language.get_lang(ft)
 end
 
 -- 先确认解析器和高亮规则都可用。文件类型改变时撤销这里启动的高亮。
 local function highlight(buf, lang)
-  if not ts.language.add(lang) or not ts.query.get(lang, "highlights") then return false end
-  ts.start(buf, lang)
-  vim.b[buf].undo_ftplugin = (vim.b[buf].undo_ftplugin or "")
-    .. "\ncall v:lua.vim.treesitter.stop()"
+  if not vim.b[buf].ts_highlight then
+    if not ts.language.add(lang) or not ts.query.get(lang, "highlights") then return false end
+    ts.start(buf, lang)
+    vim.b[buf].undo_ftplugin = (vim.b[buf].undo_ftplugin or "")
+      .. "\ncall v:lua.vim.treesitter.stop()"
+  end
+  -- 内置 ftplugin 已启用高亮时也要绑定，新安装的解析器在安装完成后走同一入口。
+  require "languages.textobjects"(buf, lang)
   return true
 end
 

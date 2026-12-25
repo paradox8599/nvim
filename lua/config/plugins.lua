@@ -33,5 +33,6 @@ return {
   "b0o/SchemaStore.nvim",
   "stevearc/conform.nvim",
   { "nvim-treesitter/nvim-treesitter", branch = "main" },
+  { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
   { "MeanderingProgrammer/render-markdown.nvim", version = "8.x" },
 }
