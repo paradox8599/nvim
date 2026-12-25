@@ -57,6 +57,9 @@ require "plugins.gitsigns"
 -- 注册 Lazygit 主界面和提交历史快捷键。
 require "integrations.lazygit"
 
+-- 在浏览器中查看远程代码，或复制固定到当前提交的链接。
+require "integrations.gitbrowse"
+
 -- 按下组合键前缀后，提示当前模式下可用的后续按键。
 require "ui.which-key"
 
