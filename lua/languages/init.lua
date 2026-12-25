@@ -1,6 +1,11 @@
 -- 语言工具入口。空启动不扫描工具目录，首次编辑文件或使用安装命令时再加载。
 local presets = require "languages.presets"
 
+-- 普通 .log 使用内置日志高亮，优先保留系统日志等专用文件类型。
+vim.filetype.add {
+  pattern = { [".*%.[lL][oO][gG]"] = { "log", { priority = -math.huge } } },
+}
+
 -- 按需安装解析器，使用内置 Tree-sitter 高亮，大文件保留传统语法高亮。
 require "languages.treesitter"
 
