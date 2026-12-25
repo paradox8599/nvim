@@ -1,5 +1,10 @@
 -- 按文件限制语言服务器，沿用 nvim-lspconfig 的启动参数和工作区识别。
 
+-- 向服务声明支持文件改名前的引用更新请求和改名后的通知，移动文件也使用同一协议。
+vim.lsp.config("*", {
+  capabilities = { workspace = { fileOperations = { willRename = true, didRename = true } } },
+})
+
 -- 仅编辑这套配置时让 LuaLS 识别 Neovim API，普通 Lua 项目不加载编辑器运行库。
 vim.lsp.config("lua_ls", {
   before_init = function(_, config)

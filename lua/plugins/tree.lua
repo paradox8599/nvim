@@ -120,14 +120,20 @@ local function tree(toggle)
       "https://github.com/MunifTanjim/nui.nvim",
       { src = "https://github.com/nvim-neo-tree/neo-tree.nvim", version = vim.version.range "3.x" },
     }
+    local rename = require "languages.file_rename"
     require("neo-tree").setup {
       -- 关闭最后一个编辑窗口时一并关闭侧栏。
       close_if_last_window = true,
       -- 重新聚焦时保留上次使用的视图。
       default_source = "last",
-      -- 刷新 Git 状态时补全未跟踪文件，供 ]g 和 [g 直接使用。
       event_handlers = {
+        -- 补全未跟踪文件，供 ]g 和 [g 直接使用。
         { event = "before_git_status", handler = list_untracked_files },
+        -- r 重命名和 m 移动共用同一套引用更新逻辑。
+        { event = "before_file_rename", handler = rename.before },
+        { event = "file_renamed", handler = rename.after },
+        { event = "before_file_move", handler = rename.before },
+        { event = "file_moved", handler = rename.after },
       },
       -- 视图选择器由顶部文件栏绘制，侧栏内不再占用一行。
       source_selector = {
