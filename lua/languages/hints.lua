@@ -6,12 +6,15 @@ local method = "textDocument/inlayHint"
 local group = api.nvim_create_augroup("line_hints", { clear = true })
 local lines = {}
 
--- 移动到其他行、切换文件或关闭提示时，取消旧请求并清除对应窗口的提示。
-local function clear(win)
+-- 取消旧请求并清除提示。只有同一窗口继续显示当前文件时才复用计时器。
+local function clear(win, keep_timer)
   local state = lines[win]
   if not state then return end
   lines[win] = nil
-  if state.cancel then state.cancel() end
+  if not keep_timer then state.timer:close() end
+  -- 仍在计时的行尚未请求提示，无需清理缓冲区。
+  if not state.cancel then return end
+  state.cancel()
   if api.nvim_buf_is_loaded(state.buf) then
     api.nvim_buf_clear_namespace(state.buf, state.ns, 0, -1)
   end
@@ -38,39 +41,45 @@ local function render(state, client, hints)
   end
 end
 
+-- 计时结束时回调可能已排入主循环。发起请求和收到结果时都要核对当前行和文件版本。
+local function request(win, state)
+  local buf, row, tick = state.buf, state.row, state.tick
+  if lines[win] ~= state or not api.nvim_buf_is_loaded(buf) then return end
+  if api.nvim_buf_get_changedtick(buf) ~= tick then return end
+  local _, cancel = vim.lsp.buf_request(buf, method, {
+    textDocument = vim.lsp.util.make_text_document_params(buf),
+    range = { start = { line = row, character = 0 }, ["end"] = { line = row + 1, character = 0 } },
+  }, function(err, hints, ctx)
+    if err or not hints or lines[win] ~= state then return end
+    if not api.nvim_buf_is_loaded(buf) or api.nvim_buf_get_changedtick(buf) ~= tick then return end
+    local client = vim.lsp.get_client_by_id(ctx.client_id)
+    if client then render(state, client, hints) end
+  end)
+  state.cancel = cancel
+end
+
 -- 同行移动不重复查询。快速换行或连续输入时，只请求停留 100 毫秒后的那一行。
 local function update(win)
   local buf = api.nvim_win_get_buf(win)
   local row = api.nvim_win_get_cursor(win)[1] - 1
   local tick = api.nvim_buf_get_changedtick(buf)
   local last = lines[win]
-  if last and last.buf == buf and last.row == row and last.tick == tick then return end
-  clear(win)
+  local same_buf = last and last.buf == buf
+  if same_buf and last.row == row and last.tick == tick then return end
+  clear(win, same_buf)
   local ns = last and last.ns
-  if not last or last.buf ~= buf then
+  if not same_buf then
     if #vim.lsp.get_clients { bufnr = buf, method = method } == 0 then return end
     -- 同一文件分屏时，每个窗口只看到自己光标所在行的提示。
     ns = api.nvim_create_namespace("line_hints:" .. win)
     api.nvim__ns_set(ns, { wins = { win } })
   end
-  local state = { buf = buf, row = row, tick = tick, ns = ns }
+  -- start 会重置尚未到期的计时器；每次仍用独立的状态区分过期回调。
+  local timer = same_buf and last.timer or assert(vim.uv.new_timer())
+  local state = { buf = buf, row = row, tick = tick, ns = ns, timer = timer }
   lines[win] = state
-  vim.defer_fn(function()
-    if lines[win] ~= state or not api.nvim_buf_is_loaded(buf) then return end
-    if api.nvim_buf_get_changedtick(buf) ~= tick then return end
-    local _, cancel = vim.lsp.buf_request(buf, method, {
-      textDocument = vim.lsp.util.make_text_document_params(buf),
-      range = { start = { line = row, character = 0 }, ["end"] = { line = row + 1, character = 0 } },
-    }, function(err, hints, ctx)
-      if err or not hints or lines[win] ~= state then return end
-      if not api.nvim_buf_is_loaded(buf) or api.nvim_buf_get_changedtick(buf) ~= tick then
-        return
-      end
-      local client = vim.lsp.get_client_by_id(ctx.client_id)
-      if client then render(state, client, hints) end
-    end)
-    state.cancel = cancel
-  end, 100)
+  vim.uv.update_time()
+  timer:start(100, 0, vim.schedule_wrap(function() request(win, state) end))
 end
 
 -- 只有当前行模式需要监听光标，切换范围或关闭时解除监听。

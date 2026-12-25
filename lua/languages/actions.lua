@@ -14,9 +14,7 @@ map({ "n", "x" }, "<leader>la", function() vim.lsp.buf.code_action() end, "Show 
 local function source_actions()
   vim.lsp.buf.code_action { context = { only = { "source" }, diagnostics = {} } }
 end
-for _, key in ipairs { "grA", "<leader>lA" } do
-  map("n", key, source_actions, "Show file-wide code actions")
-end
+map("n", { "grA", "<leader>lA" }, source_actions, "Show file-wide code actions")
 
 -- 只使用预设选中的工具；没有预设时沿用原来的按名称排序，选择一个 LSP。
 local function formatter(buf, conform)

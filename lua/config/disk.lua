@@ -15,9 +15,7 @@ local function read_disk(copy, path)
   bo.modifiable = false
   bo.readonly = true
   -- 在快照侧只退出对比。原生 diffopt 的 closeoff 会让编辑窗口退出对比。
-  for _, key in ipairs { "q", "<leader>c" } do
-    map("n", key, "<Cmd>close<CR>", "Close disk comparison", copy)
-  end
+  map("n", { "q", "<leader>c" }, "<Cmd>close<CR>", "Close disk comparison", copy)
 end
 
 -- 左侧磁盘快照，右侧保留未保存的编辑。再次查看时刷新快照，不叠加分屏。

@@ -5,11 +5,12 @@ vim.opt.cmdheight = 0
 local ui = require "vim._core.ui2"
 ui.enable {}
 
-local previous_border
+-- UI2 共用输入和消息窗口，仅在命令或搜索输入期间保持居中。
+local active = false
 
 -- 输入框最多宽 60 列，窄窗口两侧各留一列空白和一列边框。
 local function center()
-  if not previous_border or not vim.api.nvim_win_is_valid(ui.wins.cmd) then return end
+  if not active or not vim.api.nvim_win_is_valid(ui.wins.cmd) then return end
   local width = math.max(1, math.min(60, vim.o.columns - 4))
   vim.api.nvim_win_set_config(ui.wins.cmd, {
     relative = "editor",
@@ -20,7 +21,7 @@ local function center()
   })
 end
 
--- 只移动命令和正反向搜索，保留确认提示的位置。补全菜单的上边框与输入框接合。
+-- 只移动命令和正反向搜索，保留确认提示的位置。
 vim.api.nvim_create_autocmd({ "CmdlineEnter", "CmdlineLeave" }, {
   pattern = { ":", "/", [[\?]] },
   callback = function(event)
@@ -28,20 +29,19 @@ vim.api.nvim_create_autocmd({ "CmdlineEnter", "CmdlineLeave" }, {
     local win = ui.wins.cmd
     if event.event == "CmdlineEnter" then
       if not vim.api.nvim_win_is_valid(win) then return end
-      previous_border = vim.o.pumborder
-      vim.o.pumborder = "rounded"
+      active = true
       center()
       -- UI2 移走上一条消息时会清掉边框，等它完成后补回。
       if not vim.api.nvim_win_get_config(win).hide then
         vim.schedule(function()
           -- 批量输入已触发补全时，保留菜单定位时的边框尺寸。
-          if not previous_border or vim.fn.pumvisible() == 1 then return end
+          if not active or vim.fn.pumvisible() == 1 then return end
           center()
           vim.cmd.redraw()
         end)
       end
-    elseif previous_border then
-      vim.o.pumborder, previous_border = previous_border, nil
+    elseif active then
+      active = false
       if not vim.api.nvim_win_is_valid(win) then return end
       -- UI2 共用输入和消息窗口，执行命令前恢复底部全宽布局。
       vim.api.nvim_win_set_config(win, {

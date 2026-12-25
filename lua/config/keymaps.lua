@@ -14,13 +14,10 @@ map("n", "<Esc>", vim.fn.maparg("<C-l>", "n"), "Clear search and multicursors, r
 -- 普通和可视模式下用 Ctrl-S 按需保存整个文件，插入模式保留原生的函数签名提示。
 map({ "n", "x" }, "<C-s>", "<Cmd>update<CR>", "Save if changed")
 
--- Space q 关闭当前窗口；关闭最后一个窗口时退出 Neovim。
-map("n", "<leader>q", "<Cmd>confirm quit<CR>", "Quit window")
+-- Space q 或 Ctrl-q 关闭当前窗口，最后一个窗口关闭时退出 Neovim。矩形选择仍可用 Ctrl-v。
+map("n", { "<leader>q", "<C-q>" }, "<Cmd>confirm quit<CR>", "Quit window")
 -- Space Q 退出所有窗口，遇到未保存的修改时先询问。
 map("n", "<leader>Q", "<Cmd>confirm qall<CR>", "Quit Neovim")
-
--- 普通模式下 Ctrl-q 和 Space q 一样关闭当前窗口。矩形选择仍可用 Ctrl-v。
-map("n", "<C-q>", "<Cmd>confirm quit<CR>", "Quit window")
 
 -- 单按 j/k 逐屏幕行移动；带次数时按实际行移动，仍能对照相对行号。
 -- 只改普通和可视模式，dj、dk 等操作仍以整行为单位。

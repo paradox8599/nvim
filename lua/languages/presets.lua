@@ -1,13 +1,15 @@
 -- 语言预设。每个文件只选一个主服务、一个检查器和一个格式化器，按需添加框架支持。
 local M = {}
 
--- 同一项目可以在子目录另选工具，查到仓库根目录为止。
-local function find(dir, names)
-  local root = vim.fs.root(dir, ".git")
+-- 同一次预设选择共用仓库边界。下次打开文件时重新查找，避免沿用旧的项目结构。
+local function project(dir, buf) return { dir = dir, buf = buf, repo = vim.fs.root(dir, ".git") } end
+
+-- 子目录可以另选工具，向上查找时包含仓库根目录。
+local function find(ctx, names)
   return vim.fs.find(names, {
-    path = dir,
+    path = ctx.dir,
     upward = true,
-    stop = root and vim.fs.dirname(root),
+    stop = vim.fs.dirname(ctx.repo),
   })[1]
 end
 
@@ -32,7 +34,8 @@ end
 
 -- Python 默认用 ty 做类型分析，Ruff 检查和格式化。项目指定 Black 时保留 Ruff 检查。
 function M.python(dir)
-  local path = find(dir, { "ty.toml", "pyrefly.toml", "pyrightconfig.json", "pyproject.toml" })
+  local path =
+    find(project(dir), { "ty.toml", "pyrefly.toml", "pyrightconfig.json", "pyproject.toml" })
   local tools = { server = "ty", lint = "ruff", format = "ruff_format" }
   if not path then return tools end
 
@@ -57,17 +60,17 @@ function M.python(dir)
   return tools
 end
 
--- 复用 Conform 对 .prettierrc 和 package.json 等的识别，同时返回仓库边界。
-local function prettier_root(dir, buf)
-  local prettier = require("languages.format").get_formatter_info("prettier", buf).cwd
-  local root = vim.fs.root(dir, ".git")
-  if root and prettier and #prettier < #root then prettier = nil end
-  return prettier, root
+-- 复用 Conform 对 .prettierrc 和 package.json 等的识别，忽略仓库外的配置。
+local function prettier_root(ctx)
+  local prettier = require("languages.format").get_formatter_info("prettier", ctx.buf).cwd
+  if ctx.repo and prettier and #prettier < #ctx.repo then return nil end
+  return prettier
 end
 
 -- Markdown 从文档所在目录向上查找。同目录优先 rumdl，其次 mdformat、Prettier。
 function M.markdown(dir, buf)
-  local prettier, root = prettier_root(dir, buf)
+  local ctx = project(dir, buf)
+  local prettier = prettier_root(ctx)
   vim.b[buf].rumdl_config = nil
   for parent in vim.fs.parents(vim.api.nvim_buf_get_name(buf)) do
     -- 记录命中的配置路径，让格式化与工具选择使用同一份配置。
@@ -85,7 +88,7 @@ function M.markdown(dir, buf)
       return { format = "mdformat" }
     end
     if parent == prettier then return { format = "prettier" } end
-    if parent == root then break end
+    if parent == ctx.repo then break end
   end
   -- 没有项目约定时只使用 rumdl 格式化，不启用检查器。
   return { format = "rumdl" }
@@ -99,9 +102,9 @@ local function linter(buf, tools, name, config)
 end
 
 -- Web 格式化优先服从最近的项目配置。
-local function web(dir, buf, default)
-  local prettier = prettier_root(dir, buf)
-  local biome = find(dir, { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" })
+local function web(ctx, default)
+  local prettier = prettier_root(ctx)
+  local biome = find(ctx, { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" })
   if not biome or (prettier and #prettier > #vim.fs.dirname(biome)) then
     return { format = prettier and "prettier" or default }
   end
@@ -115,7 +118,9 @@ local function web(dir, buf, default)
   end
   if not ok or type(config) ~= "table" then config = {} end
   local tools = {}
-  if vim.tbl_get(config, "linter", "enabled") ~= false then linter(buf, tools, "biome", biome) end
+  if vim.tbl_get(config, "linter", "enabled") ~= false then
+    linter(ctx.buf, tools, "biome", biome)
+  end
   if vim.tbl_get(config, "formatter", "enabled") ~= false then
     tools.format = "biome"
   elseif prettier then
@@ -126,11 +131,11 @@ local function web(dir, buf, default)
   return tools
 end
 
-local function script(dir, buf, default)
-  local tools = web(dir, buf, default)
+local function script(ctx, default)
+  local tools = web(ctx, default)
   -- Biome 未接管检查时，按最近的配置选择一个 JS 检查器，同目录优先 Oxlint。
   if not tools.lint then
-    local lint = find(dir, {
+    local lint = find(ctx, {
       ".oxlintrc.json",
       ".oxlintrc.jsonc",
       "oxlint.config.ts",
@@ -148,7 +153,7 @@ local function script(dir, buf, default)
       ".eslintrc.yaml",
     })
     if lint then
-      linter(buf, tools, vim.fs.basename(lint):find "oxlint" and "oxlint" or "eslint", lint)
+      linter(ctx.buf, tools, vim.fs.basename(lint):find "oxlint" and "oxlint" or "eslint", lint)
     end
   end
   return tools
@@ -182,9 +187,9 @@ local function uses(dir, manifest, framework)
 end
 
 -- 组件和 Tailwind 可以属于不同的工作区。每层只读取一次 package.json，不执行项目代码。
-local function frontend(buf, tools, framework)
+local function frontend(ctx, tools, framework)
   local extra = {}
-  for dir in vim.fs.parents(vim.api.nvim_buf_get_name(buf)) do
+  for dir in vim.fs.parents(vim.api.nvim_buf_get_name(ctx.buf)) do
     local manifest = {}
     local text = read(vim.fs.joinpath(dir, "package.json"))
     if text ~= "" then
@@ -198,12 +203,7 @@ local function frontend(buf, tools, framework)
       if framework == "vue" then extra.vtsls = dir end
     end
     if not extra.tailwindcss and uses(dir, manifest, "tailwind") then extra.tailwindcss = dir end
-    if
-      (extra.tailwindcss and (not framework or tools.root))
-      or vim.uv.fs_stat(vim.fs.joinpath(dir, ".git"))
-    then
-      break
-    end
+    if dir == ctx.repo or (extra.tailwindcss and (not framework or tools.root)) then break end
   end
   if next(extra) then tools.extra = extra end
   return tools
@@ -211,7 +211,8 @@ end
 
 -- 沿用 TypeScript 7 的内置语言服务，Deno 项目交给 Deno 自己处理。
 local function typescript(dir, buf)
-  local root = find(dir, {
+  local ctx = project(dir, buf)
+  local marker = find(ctx, {
     "deno.json",
     "deno.jsonc",
     "deno.lock",
@@ -221,12 +222,14 @@ local function typescript(dir, buf)
     "bun.lock",
     "bun.lockb",
   })
-  if root and vim.startswith(vim.fs.basename(root), "deno.") then return { server = "denols" } end
-  local tools = script(dir, buf, "prettier")
+  if marker and vim.startswith(vim.fs.basename(marker), "deno.") then
+    return { server = "denols" }
+  end
+  local tools = script(ctx, "prettier")
   tools.server = "tsc"
-  -- 避免外层仓库的锁文件改变 TypeScript 的工作区和编译器版本。
-  tools.root = root and vim.fs.dirname(root) or vim.fs.root(dir, { ".git", "package.json" }) or dir
-  return frontend(buf, tools)
+  -- 优先使用锁文件所在目录，再用仓库根目录；仓库外才回退到最近的 package.json。
+  tools.root = vim.fs.dirname(marker) or ctx.repo or vim.fs.root(dir, "package.json") or dir
+  return frontend(ctx, tools)
 end
 for _, ft in ipairs { "javascript", "javascriptreact", "typescript", "typescriptreact" } do
   M[ft] = typescript
@@ -234,7 +237,7 @@ end
 
 -- JSON 和 JSONC 共用规范补全与校验，格式化仍按项目选择 Biome 或 Prettier。
 function M.json(dir, buf)
-  local tools = web(dir, buf, false)
+  local tools = web(project(dir, buf), false)
   tools.server = "jsonls"
   return tools
 end
@@ -242,7 +245,7 @@ M.jsonc = M.json
 
 -- YAML 及其专用文件类型共用 yamlls；只有项目配置了 Prettier 才启用格式化。
 local function yaml(dir, buf)
-  return { server = "yamlls", format = prettier_root(dir, buf) and "prettier" or false }
+  return { server = "yamlls", format = prettier_root(project(dir, buf)) and "prettier" or false }
 end
 for _, ft in ipairs { "yaml", "yaml.gitlab", "yaml.helm-values" } do
   M[ft] = yaml
@@ -257,23 +260,27 @@ end
 function M.dockerfile() return { server = "dockerls" } end
 
 -- HTML 和 CSS 优先使用项目指定的格式化器；SCSS / Less 不交给 Biome。
-M.graphql = web
+function M.graphql(dir, buf) return web(project(dir, buf)) end
 for _, ft in ipairs { "html", "css", "scss", "less" } do
   M[ft] = function(dir, buf)
+    local ctx = project(dir, buf)
     local tools
     if ft == "scss" or ft == "less" then
-      tools = { format = prettier_root(dir, buf) and "prettier" or nil }
+      tools = { format = prettier_root(ctx) and "prettier" or nil }
     else
-      tools = web(dir, buf)
+      tools = web(ctx)
     end
     tools.server = ft == "html" and "html" or "cssls"
-    return frontend(buf, tools)
+    return frontend(ctx, tools)
   end
 end
 
 -- 单独查看组件时不安装框架服务。
 for _, ft in ipairs { "vue", "svelte", "astro" } do
-  M[ft] = function(dir, buf) return frontend(buf, script(dir, buf), ft) end
+  M[ft] = function(dir, buf)
+    local ctx = project(dir, buf)
+    return frontend(ctx, script(ctx), ft)
+  end
 end
 
 -- ShellCheck 由 bashls 调用，shfmt 只负责手动格式化。
@@ -282,24 +289,24 @@ M.bash = M.sh
 
 -- Taplo 已停止维护。有 Taplo 配置的项目仍遵循原有约定。
 function M.toml(dir)
-  local config = find(dir, { "tombi.toml", "taplo.toml", ".taplo.toml" })
+  local config = find(project(dir), { "tombi.toml", "taplo.toml", ".taplo.toml" })
   if config and vim.fs.basename(config) ~= "tombi.toml" then return { server = "taplo" } end
   return { server = "tombi" }
 end
 
 -- 重型索引服务只在对应项目中启动，普通 Git 仓库本身不算项目标记。
 function M.rust(dir)
-  if not find(dir, { "Cargo.toml", "rust-project.json" }) then return {} end
+  if not find(project(dir), { "Cargo.toml", "rust-project.json" }) then return {} end
   return { server = "rust_analyzer" }
 end
 function M.go(dir)
-  if not find(dir, { "go.mod", "go.work" }) then return {} end
+  if not find(project(dir), { "go.mod", "go.work" }) then return {} end
   return { server = "gopls" }
 end
 M.gomod, M.gowork, M.gotmpl = M.go, M.go, M.go
 
 local function clang(dir)
-  local config = find(dir, {
+  local config = find(project(dir), {
     ".clangd",
     "compile_commands.json",
     "compile_flags.txt",
