@@ -6,10 +6,13 @@ vim.opt_local.linebreak = false
 vim.opt_local.breakindentopt:append "list:-1"
 -- J 合并两行中文时不额外插入空格，中英文之间保留原来的空格规则。
 vim.opt_local.formatoptions:append "B"
+-- 保留普通缩进线，避免 Snacks 随光标移动解析全文的行内语法和代码块。
+vim.b.snacks_scope = false
 
 -- 局部按键只注册一次。切换文件类型时同步撤销，避免遗留 Markdown 映射。
 local map = require "lib.map"
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "") .. "\nsetlocal linebreak< breakindentopt<"
+vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "")
+  .. "\nsetlocal linebreak< breakindentopt<\nunlet! b:snacks_scope"
 local function bind(modes, lhs, rhs, desc, expr)
   for mode in modes:gmatch "." do
     map(mode, lhs, rhs, desc, { buf = 0, expr = expr })

@@ -171,7 +171,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 - `:lua vim.print(vim.b.language_tools)` 查看当前文件的预设结果。实际连接的服务用 `:checkhealth vim.lsp` 查看。
 - `Space lf` 或 `:Format` 手动格式化，保存时不会触发。右下角显示工具名、是否有改动或失败原因。每次只使用一个格式化器；未指定外部工具且未禁用时，可使用语言服务的格式化能力。
 - `:Mason` 浏览、安装或更新工具，`:LspInstall` 选择语言服务。自动安装失败时看 `:MasonLog`，修好依赖后在 `:Mason` 重试。语法解析器独立管理，查看 `:TSLog`。
-- 文件达到 10,000 行或 256 KiB 时跳过 Tree-sitter 高亮和自动配对。普通 Markdown 的括号只做同行配对。
+- 文件达到 10,000 行或 256 KiB 时跳过 Tree-sitter 高亮和自动配对。Markdown 保留普通缩进线，关闭当前作用域高亮；括号只做同行配对，检查嵌入语言时只解析光标附近的行。
 
 | 文件或项目 | 选择规则 |
 | --- | --- |

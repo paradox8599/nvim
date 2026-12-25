@@ -1,8 +1,26 @@
 -- 插入模式自动配对。沿用原来的括号平衡、对称空格、成对删除和跨引号跳转。
 
 local autopairs = require "ultimate-autopair"
+local utils = require "ultimate-autopair.utils"
 local large = require "lib.large"
 local enabled = true
+
+-- Markdown 只做同行配对，跨行删除还会检查上下各一行。
+-- 复用 v0.6 的单次规则缓存，避免文件类型和语法节点检查各自调用 parse(true)。
+local markdown = {}
+function markdown.call(rule)
+  local check = rule.check
+  rule.check = function(input)
+    if vim.bo.filetype == "markdown" and vim.b.ts_highlight then
+      local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+      vim.treesitter.get_parser(0, "markdown"):parse { math.max(0, row - 1), row + 2 }
+      input.save[utils.getsmartft] = { has_parsed = true }
+      input.save[utils.gettsnode] = { has_parsed = true }
+    end
+    return check(input)
+  end
+end
+
 autopairs.init {
   autopairs.extend_default {
     -- 命令行和搜索保持原生输入。
@@ -10,6 +28,8 @@ autopairs.init {
     -- Markdown 的链接和任务框通常在同一行，避免逐个检查其他行的括号。
     multiline = function() return vim.bo.filetype ~= "markdown" end,
     extensions = {
+      -- 在 filetype（90）和 tsnode（60）之前准备语法树。
+      [markdown] = { p = 95 },
       -- 跳过特殊缓冲区和 Tree-sitter 能识别的注释。
       cond = {
         cond = function(fn)
