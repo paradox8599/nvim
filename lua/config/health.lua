@@ -102,6 +102,7 @@ local function languages()
   end
   optional("cargo", "Rust projects", "Install the Rust toolchain.")
   optional("go", "Go projects", "Install Go for gopls.")
+  optional("deps-lsp", "Dependency versions", "Install deps-lsp from GitHub Releases or Cargo.")
   health.info "Browse tools with :Mason. See :MasonLog for installation errors."
 end
 

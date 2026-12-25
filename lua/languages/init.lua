@@ -87,6 +87,9 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+-- vim.lsp.enable 注册的 FileType 回调要排在上面的预设选择之后。
+require "languages.dependencies"
+
 -- 允许在空缓冲区直接打开工具列表。命令本身由 Mason 和 mason-lspconfig 注册。
 vim.api.nvim_create_autocmd("CmdUndefined", {
   pattern = { "Mason*", "LspInstall", "LspUninstall" },

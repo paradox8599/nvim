@@ -57,6 +57,7 @@ nn
 | 安装新的 Tree-sitter 语法解析器 | `curl`、`tar`、C 编译器和 `tree-sitter` CLI 0.26.1+。缺少 CLI 时会尝试由 Mason 安装；系统已有旧版时需升级 |
 | Mason 下载和解压 | macOS、Linux、WSL 准备 `curl` 或 `wget`、`tar`、`gzip`、`unzip`。Windows 准备 PowerShell、`tar` 和 7-Zip（`7z`）等解压工具 |
 | Web、JSON、YAML 和 Shell 语言工具 | 通过 npm 安装的工具需要 Node.js 和 npm |
+| 依赖版本检查（可选） | 从 [GitHub Releases](https://github.com/bug-ops/deps-lsp/releases/tag/v8.0.0) 下载 `deps-lsp` 并放入 `PATH`。已验证 8.0.0，Mason 不会自动安装 |
 | Python 工具和 mdformat | Python 3，带 `venv` 和 `pip`。部分 Linux 发行版需单独装 `python3-venv` |
 | 可选终端程序 | Git 界面 `lazygit`、文件管理器 `yazi`、容器管理 `lazydocker`、系统监视器 `bottom`（命令 `btm`）。Herdr 仅在其面板内启用 |
 
@@ -99,6 +100,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space Space u` | 打开或关闭撤销树，`j` / `k` 浏览版本 |
 | `Space uw` / `Space us` | 切换当前窗口的自动折行 / 拼写检查。默认检查英文、忽略中日韩文字，保留文件自定义的拼写语言 |
 | `Space ua` | 全局开关自动配对，保留 Markdown 列表续写和补全回车行为 |
+| `Space uh` / `Space uH` | 切换普通行内提示的范围（当前行 / 全文） / 全局开关所有行内提示 |
 | `Space e` / `Space o` | 开关文件树 / 在树与编辑窗口间切换。树内 `h`、`l` 收展或打开，`[b`、`]b` 切换视图，`Y` 复制路径 |
 | `Space f` `Enter` | 继续上次搜索，保留筛选内容、选中项和列表位置 |
 | `Space ff` / `Space fF` | 按文件名搜索 / 包含隐藏和忽略的文件，仍排除 `.git` |
@@ -159,7 +161,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 - `Space lc` 重启当前缓冲区连接的语言服务，`Space li` 查看 LSP 状态。
 - 补全：插入模式用 `Ctrl-n` / `Ctrl-p` 选择候选，`Ctrl-y` 确认，未选时接受首项；回车取消候选并换行。`Tab` / `Shift-Tab` 跳转片段占位符。
 - 导航：语言服务支持时，`gd` / `gD` 跳到定义 / 声明，`grr` / `gri` / `grt` 查引用、实现和类型定义，`[[` / `]]` 在当前文件的引用间移动。
-- 编辑：`Space lr` 重命名符号，`Space la` / `Space lA` 查看当前位置 / 文件级代码操作。`Space lh` 在当前行和全文提示间切换，`Space lH` 全局开关类型提示。
+- 编辑：`Space lr` 重命名符号，`Space la` / `Space lA` 查看当前位置 / 文件级代码操作。
 - Git：`[g` / `]g` 在正文跳改动块，在文件树跳改动文件。`vig` 选中当前改动块，`yig` 复制它。`Space gp` 预览当前块，`Space gd` 与暂存区对比，`Space gb` 看当前行归属。
 - `Space gs` 暂存或取消暂存，`Space gr` 还原改动块，选中后可按行处理。`Space gR` 确认后还原整个缓冲区的未暂存改动，不自动写盘。
 - `Space gg` / `Space gf` / `Space gl` 打开 Lazygit、文件历史、仓库历史。`Space go` 在浏览器打开代码，`Space gy` 复制固定到提交的链接。
@@ -190,6 +192,29 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 **Prettier 和 Biome**：离文件更近的配置优先，同目录优先 Biome。若 Biome 关闭了格式化且有 Prettier 配置，则由 Prettier 格式化，Biome 仍可负责检查。
 
 完整规则见 [presets.lua](lua/languages/presets.lua)，工具包名与前置条件见 [servers.lua](lua/languages/servers.lua)。
+
+### 依赖版本检查
+
+安装 `deps-lsp` 后，打开 `package.json`、`pnpm-workspace.yaml`、
+`Cargo.toml`、`pyproject.toml` 等[依赖清单](lua/languages/dependencies.lua)
+时会自动向包仓库查询版本。**私有包名也可能发往公共仓库。**
+如需避免查询，在打开清单前按 `Space up`。以下开关对整个会话生效，重启后恢复默认。
+
+| 快捷键 | 默认 | 功能 |
+| --- | --- | --- |
+| `Space up` | 开 | 启停 deps-lsp，保留下面两项的设置，不影响其他语言服务 |
+| `Space uo` | 关 | 向 OSV.dev 查询已知漏洞，在诊断和悬浮文档中显示 |
+| `Space uS` | 关 | 按 `K` 时向 deps.dev 查询 OpenSSF 评分和构建来源（若有） |
+
+- `↑` 表示候选版本在声明范围内，`↗` 表示超出范围，`·` 表示无法判断。
+  只标注服务返回的候选版本，不另查范围内的最高版本，也不限制更新菜单。
+  支持 npm、pnpm 和 Cargo 常用范围，以及 Python 的 `==1.2.3`。
+  `catalog:` 引用在 `pnpm-workspace.yaml` 中看声明。
+  Cargo 中 Tombi 的 `→ "1.4.0"` 表示锁定版本。
+- 依赖更新显示整份清单，不受 `Space uh` 影响。`Space uH` 可隐藏所有行内提示，
+  隐藏提示仍会查询。
+- 光标放在依赖上按 `K` 查看版本信息，`gl` 查看诊断，`Space la` 选择版本。
+  检查不会改写清单或锁文件。确认修改并保存后，用项目的包管理器同步锁文件。
 
 ## 配置入口
 

@@ -1,0 +1,128 @@
+-- deps-lsp 由系统提供。仅在依赖清单中联网查版本，不接管普通 JSON、TOML 或 YAML。
+if vim.fn.executable "deps-lsp" == 0 then return end
+local map = require "lib.map"
+
+local manifests = {}
+for _, name in ipairs {
+  "package.json",
+  "pnpm-workspace.yaml",
+  ".yarnrc.yml",
+  "deno.json",
+  "deno.jsonc",
+  "Cargo.toml",
+  "go.mod",
+  "pyproject.toml",
+  "Pipfile",
+  "requirements.txt",
+  "constraints.txt",
+  "Gemfile",
+  "pubspec.yaml",
+  "composer.json",
+  "Package.swift",
+  "pom.xml",
+  "build.gradle",
+  "build.gradle.kts",
+  "libs.versions.toml",
+  "Directory.Packages.props",
+  "packages.config",
+} do
+  manifests[name] = true
+end
+
+local function root_dir(buf, on_dir)
+  if vim.bo[buf].buftype ~= "" then return end
+  local path = vim.api.nvim_buf_get_name(buf)
+  local name = vim.fs.basename(path)
+  if not manifests[name] and not name:match "%.[cf]sproj$" and not name:match "%.vbproj$" then
+    return
+  end
+  if path:find "://" then return end
+  local root =
+    vim.fs.root(buf, { ".git", "pnpm-workspace.yaml", "Cargo.lock", "go.work", "uv.lock" })
+  on_dir(root or vim.fs.dirname(path))
+end
+
+-- 服务会在“已是最新”的标记后附加版本号，即使标记为空也会显示。
+local function update(buf, line, col, text)
+  local version = text:match "^↑ (.+)$"
+  if not version then return end
+  local file = vim.fs.basename(vim.api.nvim_buf_get_name(buf))
+  local satisfies = require "languages.dependency_range"
+  local allowed = satisfies(file, line:sub(1, col), version)
+  -- 把提示移到闭引号和逗号之后，避免看起来像版本字符串的一部分。
+  local suffix = line:sub(col + 1):match [[^["'],?]]
+  if suffix then col = col + #suffix end
+  if allowed == nil then return "· " .. version, "LspInlayHint", col end
+  if allowed then return text, "DiagnosticSignHint", col end
+  return "↗ " .. version, "Comment", col
+end
+
+-- 普通更新只显示行内提示，gl 和诊断列表仍能查看详情。其余诊断沿用全局样式和开关。
+local function on_init(client)
+  -- 版本提示始终按全文请求，避免普通提示再按光标位置重复请求。
+  client.server_capabilities.inlayHintProvider = nil
+  -- v8 同时推送和响应诊断请求。只用推送，避免查询结果到达前留下 Unknown package。
+  client.server_capabilities.diagnosticProvider = nil
+  local opts = {}
+  for _, key in ipairs { "virtual_text", "virtual_lines", "signs", "underline" } do
+    opts[key] = function()
+      local style = vim.diagnostic.config()[key]
+      if not style then return false end
+      return vim.tbl_extend("force", style == true and {} or style, {
+        severity = { min = vim.diagnostic.severity.INFO },
+      })
+    end
+  end
+  vim.diagnostic.config(opts, vim.lsp.diagnostic.get_namespace(client.id))
+end
+
+local options = {
+  cold_start = { enabled = false },
+  loading_indicator = { enabled = false },
+  code_lens = { enabled = false },
+  diagnostics = { vulnerabilities_enabled = false },
+  supply_chain = { enabled = false },
+  inlay_hints = { needs_update_text = "↑ {}" },
+}
+
+vim.lsp.config("deps_lsp", {
+  cmd = { "deps-lsp", "--stdio" },
+  cmd_env = { RUST_LOG = "warn" },
+  root_dir = root_dir,
+  -- 切换漏洞检查后也由服务重新推送诊断。
+  capabilities = { workspace = { diagnostics = { refreshSupport = false } } },
+  before_init = function(params) params.initializationOptions = options end,
+  handlers = {
+    ["workspace/inlayHint/refresh"] = require("languages.hints").full_file("deps_lsp", update),
+  },
+  on_init = on_init,
+})
+vim.lsp.enable "deps_lsp"
+
+-- 总开关只停止 deps-lsp，保留其他语言服务及两项安全查询的会话偏好。
+map("n", "<leader>up", function()
+  local enabled = not vim.lsp.is_enabled "deps_lsp"
+  vim.lsp.enable("deps_lsp", enabled)
+  vim.notify("Dependency checks: " .. (enabled and "on" or "off"))
+end, "Toggle dependency checks")
+
+local function toggle(key, label, section, field)
+  map("n", "<leader>u" .. key, function()
+    section[field] = not section[field]
+    local status = section[field] and "on" or "off"
+    if vim.lsp.is_enabled "deps_lsp" then
+      for _, client in ipairs(vim.lsp.get_clients { name = "deps_lsp", _uninitialized = true }) do
+        -- 初始化中的客户端会在握手完成后自动发送 settings。
+        client.settings = options
+        if client.initialized then
+          client:notify("workspace/didChangeConfiguration", { settings = options })
+        end
+      end
+    else
+      status = status .. " (dependency checks off)"
+    end
+    vim.notify(label .. ": " .. status)
+  end, "Toggle " .. label)
+end
+toggle("o", "OSV vulnerability checks", options.diagnostics, "vulnerabilities_enabled")
+toggle("S", "Supply chain details", options.supply_chain, "enabled")
