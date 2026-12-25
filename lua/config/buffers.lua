@@ -39,59 +39,124 @@ map("n", "<C-i>", "<C-i>", "Jump forward")
 -- 用原生 Ctrl-^ 在最近两个缓冲区间切换。若想恢复 Space k，取消下一行的注释即可。
 -- map("n", "<leader>k", "<C-^>", "Alternate buffer")
 
--- 先确认未保存的修改，取消或写入失败时不切换任何窗口。
-local function close_buffer()
-  local buf = vim.api.nvim_get_current_buf()
-  -- 锁定窗口不能换文件。在确认保存或改动分屏前先检查所有窗口。
-  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    if vim.wo[win].winfixbuf then
-      return vim.notify("Buffer is locked in a window (winfixbuf)", vim.log.levels.WARN)
-    end
-  end
-  local discard = false
-  if vim.bo[buf].modified then
-    local name = vim.fn.expand "%:t"
-    local label = name ~= "" and name or "[No Name]"
-    local choice = vim.fn.confirm("Save changes to " .. label .. "?", "&Save\n&Discard\n&Cancel", 3)
-    if choice == 1 then
-      if vim.api.nvim_buf_get_name(buf) == "" then
-        local path = vim.fn.input("Save as: ", "", "file")
-        if path == "" then return end
-        -- 展开家目录，但把 #、% 等字符按文件名原样保存。
-        vim.cmd.saveas { args = { vim.fs.abspath(path) }, magic = { file = false } }
-      else
-        vim.cmd.write()
-      end
-      if vim.bo[buf].modified then return end
-    elseif choice == 2 then
-      discard = true
-    else
-      return
-    end
-  end
-
-  -- 取消或保存失败时保留对比；确认关闭后先移除配对的磁盘快照。
-  require("config.disk").close_for(buf)
-
-  -- 每个窗口优先返回自己的上一个文件，否则选最近使用的缓冲区。
+-- 单独关闭时，各窗口优先返回自己的上一个文件，否则选最近使用的缓冲区。
+local function previous(win, buf)
+  local alt = vim.api.nvim_win_call(win, function() return vim.fn.bufnr "#" end)
+  if alt ~= buf and vim.fn.buflisted(alt) == 1 then return alt end
   local fallback
   for _, info in ipairs(vim.fn.getbufinfo { buflisted = 1 }) do
     if info.bufnr ~= buf and (not fallback or info.lastused > fallback.lastused) then
       fallback = info
     end
   end
-  local replacement = fallback and fallback.bufnr or vim.api.nvim_create_buf(true, false)
-  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    local alt = vim.api.nvim_win_call(win, function() return vim.fn.bufnr "#" end)
-    local use_alt = alt ~= buf and vim.fn.buflisted(alt) == 1
-    vim.api.nvim_win_set_buf(win, use_alt and alt or replacement)
-  end
+  return fallback and fallback.bufnr
+end
 
-  -- 先移走所有窗口中的目标缓冲区，再执行 :bdelete，避免分屏被一起关掉。
-  if vim.fn.buflisted(buf) == 1 then
-    vim.cmd.bdelete { args = { tostring(buf) }, bang = discard }
+-- 分批确认和关闭。先征求所有决定，取消时还没有写入或丢弃任何修改。
+local function prepare(targets)
+  local saves, discard = {}, {}
+  for _, buf in ipairs(targets) do
+    -- 锁定窗口不能换文件，提前停止，避免只关闭一部分。
+    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+      if vim.wo[win].winfixbuf then
+        vim.notify("Buffer is locked in a window (winfixbuf)", vim.log.levels.WARN)
+        return
+      end
+    end
+    if vim.bo[buf].modified then
+      local name = vim.api.nvim_buf_get_name(buf)
+      local label = name == "" and ("[No Name] #" .. buf) or vim.fn.fnamemodify(name, ":~:.")
+      local choice =
+        vim.fn.confirm("Save changes to " .. label .. "?", "&Save\n&Discard\n&Cancel", 3)
+      if choice == 1 then
+        -- 无名文件也可以在后台保存，#、% 等字符按文件名原样处理。
+        local path
+        if name == "" then
+          path = vim.fn.input("Save as: ", "", "file")
+          if path == "" then return end
+          path = vim.fs.abspath(path)
+        end
+        table.insert(saves, { buf = buf, path = path })
+      elseif choice == 2 then
+        -- 只允许丢弃确认过的版本，保存其他文件时的自动命令可能再次改动它。
+        discard[buf] = vim.b[buf].changedtick
+      else
+        return
+      end
+    end
+  end
+  for _, save in ipairs(saves) do
+    vim.api.nvim_buf_call(save.buf, function()
+      if save.path then
+        vim.cmd.saveas { args = { save.path }, magic = { file = false } }
+      else
+        vim.cmd.write()
+      end
+    end)
+  end
+  -- 写入被取消或自动命令产生新修改时，保留所有窗口和缓冲区。
+  for _, buf in ipairs(targets) do
+    if vim.bo[buf].modified and discard[buf] ~= vim.b[buf].changedtick then
+      vim.notify("Buffers kept: unsaved changes remain", vim.log.levels.WARN)
+      return
+    end
+  end
+  return discard
+end
+
+-- 批量操作只处理文件栏里的普通缓冲区，跳过侧栏、终端和其他工具窗口。
+local function close(scope)
+  local current = vim.api.nvim_get_current_buf()
+  local targets = {}
+  if scope == "current" then
+    targets = { current }
+  else
+    if scope == "others" then
+      -- 聚焦 Neo-tree 时，保留顶部文件栏选中的文件。
+      current = vim.api.nvim_win_get_buf(require("ui.tabline").editor())
+      if vim.bo[current].buftype ~= "" or not vim.bo[current].buflisted then return end
+    end
+    for _, info in ipairs(vim.fn.getbufinfo { buflisted = 1 }) do
+      -- windows 包含所有标签页，其他标签页正在显示的文件也要保留。
+      local include = scope == "all"
+        or (scope == "others" and info.bufnr ~= current)
+        or (scope == "hidden" and #info.windows == 0)
+      if include and vim.bo[info.bufnr].buftype == "" then table.insert(targets, info.bufnr) end
+    end
+  end
+  if #targets == 0 then return end
+  local discard = prepare(targets)
+  if not discard then return end
+
+  -- 先移走各窗口中的目标缓冲区，再执行 :bdelete，避免连同分屏一起关闭。
+  local replacement = scope == "others" and current or nil
+  for _, buf in ipairs(targets) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      require("config.disk").close_for(buf)
+      for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+        -- 全部关闭后，所有原有编辑窗口共用同一个空白页。
+        local next_buf = scope == "current" and previous(win, buf) or replacement
+        if not next_buf then
+          next_buf = vim.api.nvim_create_buf(true, false)
+          replacement = next_buf
+        end
+        vim.api.nvim_win_set_buf(win, next_buf)
+      end
+      if vim.fn.buflisted(buf) == 1 then
+        local force = discard[buf] ~= nil and discard[buf] == vim.b[buf].changedtick
+        vim.cmd.bdelete { args = { tostring(buf) }, bang = force }
+      end
+    end
   end
 end
 
--- Space c 关闭当前缓冲区，保留分屏；只剩一个缓冲区时显示空白页。
-map("n", "<leader>c", close_buffer, "Close buffer, keep windows")
+-- 关闭当前文件，保留分屏；只剩一个文件时显示空白页。
+map("n", "<leader>c", function() close "current" end, "Close buffer, keep windows")
+-- 只保留当前文件，其他编辑窗口也切换到它。
+map("n", "<leader>bc", function() close "others" end, "Close other buffers")
+-- 关闭全部文件，保留 Neovim 和窗口布局。
+map("n", "<leader>bC", function() close "all" end, "Close all buffers")
+-- 只清理未在任何窗口中显示的文件。
+map("n", "<leader>bh", function() close "hidden" end, "Close hidden buffers")
+-- 重命名当前文件，沿用文件树的语言服务引用更新逻辑。
+map("n", "<leader>br", function() require("languages.file_rename").current() end, "Rename file")

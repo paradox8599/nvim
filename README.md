@@ -81,6 +81,9 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Tab` / `Shift-Tab` / `Ctrl-^` | 下一个、上一个、最近使用的缓冲区。终端能区分 `Ctrl-i` 和 `Tab` 时，`Ctrl-i` 仍可向前跳转 |
 | `Ctrl-h/j/k/l` | 切换分屏；在 Herdr 内到达边界时，尝试切到相邻面板 |
 | `Ctrl-s` / `Space c` | 有改动才保存 / 关闭缓冲区并保留分屏 |
+| `Space bc` / `Space bC` | 关闭其他文件 / 关闭全部文件并留下空白页。保留分屏和侧栏，未保存的修改逐个确认 |
+| `Space bh` | 关闭没有在任何窗口显示的文件，保留其他标签页中打开的文件 |
+| `Space br` | 在原目录重命名当前文件。语言服务支持时同步更新引用，引用修改需手动保存 |
 | `Space q` 或 `Ctrl-q` / `Space Q` | 关闭当前窗口 / 退出全部窗口。未保存时先确认 |
 | `Space bd` | 对比左侧磁盘快照和右侧编辑内容。在快照里按 `q` 或 `Space c` 退出对比 |
 | `Space yy` / `Space p` | 复制整行到系统剪贴板 / 从系统剪贴板粘贴。可视模式用 `Space y` 复制选区 |

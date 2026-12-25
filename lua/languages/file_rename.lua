@@ -1,4 +1,4 @@
--- 在 Neo-tree 移动文件前请求引用修改，成功后才应用到缓冲区。文件操作仍由 Neo-tree 完成。
+-- 文件树和当前文件重命名共用 LSP 引用更新。移动前请求修改，成功后才应用到缓冲区。
 local M = {}
 local pending = {}
 
@@ -76,7 +76,7 @@ function M.before(event)
     if relative then
       if matches(ops.didRename, from, relative, kind) then table.insert(job.notify, client) end
       if matches(ops.willRename, from, relative, kind) then
-        -- Neo-tree 在回调返回后立即移动文件，最多等每个服务一秒。
+        -- 移动文件前最多等每个服务一秒。
         local reply = client:request_sync("workspace/willRenameFiles", params, 1000)
         if not reply or reply.err then
           vim.notify(client.name .. ": could not update imports", vim.log.levels.WARN)
@@ -114,6 +114,66 @@ function M.after(event)
   for _, client in ipairs(job.notify) do
     client:notify("workspace/didRenameFiles", job.params)
   end
+end
+
+-- 只改当前文件的名称。移动目录仍交给 Neo-tree，避免误把输入当成路径。
+function M.current()
+  local buf = vim.api.nvim_get_current_buf()
+  local from = vim.api.nvim_buf_get_name(buf)
+  local stat = vim.uv.fs_lstat(from)
+  if vim.bo[buf].buftype ~= "" or not stat or stat.type ~= "file" then
+    return vim.notify("Open a saved file to rename it", vim.log.levels.WARN)
+  end
+
+  local name = vim.fs.basename(from)
+  vim.ui.input({ prompt = "Rename file", default = name }, function(value)
+    if not value or value == "" or value == name then return end
+    if value:find "[%c/\\]" or value == "." or value == ".." then
+      return vim.notify("Enter a file name without a directory", vim.log.levels.WARN)
+    end
+    if vim.api.nvim_get_current_buf() ~= buf or vim.api.nvim_buf_get_name(buf) ~= from then
+      return
+    end
+    -- 保留完整的目录前缀和当前平台的路径分隔符。
+    local to = from:sub(1, #from - #name) .. value
+    if vim.uv.fs_lstat(to) or vim.fn.bufloaded(to) == 1 then
+      return vim.notify("File already exists: " .. value, vim.log.levels.WARN)
+    end
+
+    -- 原生 rename 会用 :saveas 更新缓冲区和撤销历史，写入前先确认未保存的修改。
+    vim.cmd.checktime { args = { tostring(buf) } }
+    if vim.bo[buf].modified then
+      if vim.fn.confirm("Save changes before renaming?", "&Save\n&Cancel", 2) ~= 1 then return end
+      vim.cmd.write()
+    end
+    local before = vim.uv.fs_lstat(from)
+    if not before or before.type ~= "file" or vim.bo[buf].modified then return end
+    local event = { source = from, destination = to }
+    M.before(event)
+    -- 等待语言服务时磁盘或编辑内容可能变化，不用旧内容覆盖新版本。
+    local after = vim.uv.fs_lstat(from)
+    if
+      not after
+      or before.ino ~= after.ino
+      or before.size ~= after.size
+      or not vim.deep_equal(before.mtime, after.mtime)
+      or not vim.api.nvim_buf_is_loaded(buf)
+      or vim.api.nvim_buf_get_name(buf) ~= from
+      or vim.bo[buf].modified
+      or vim.uv.fs_lstat(to)
+    then
+      return vim.notify("File changed, rename cancelled", vim.log.levels.WARN)
+    end
+    local ok, err = pcall(vim.lsp.util.rename, from, to)
+    if not ok then return vim.notify("Rename failed: " .. tostring(err), vim.log.levels.ERROR) end
+    -- 目标冲突时原生函数也会正常返回，核对实际文件名后才更新引用。
+    if vim.api.nvim_buf_get_name(buf) ~= to then return end
+    M.after(event)
+    -- 改扩展名后重新匹配文件类型，切换语法高亮和语言服务。
+    local ft = vim.filetype.match { buf = buf }
+    if ft and ft ~= vim.bo[buf].filetype then vim.bo[buf].filetype = ft end
+    vim.notify("Renamed to " .. value)
+  end)
 end
 
 return M

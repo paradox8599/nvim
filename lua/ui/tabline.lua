@@ -4,7 +4,7 @@ local icons = require "plugins.icons"
 local M = {}
 
 -- 聚焦侧栏时，让文件标签继续指向上一个编辑窗口。
-local function editor()
+function M.editor()
   if vim.bo.filetype ~= "neo-tree" then return vim.api.nvim_get_current_win() end
   local prev = vim.fn.win_getid(vim.fn.winnr "#")
   if prev ~= 0 and vim.bo[vim.api.nvim_win_get_buf(prev)].filetype ~= "neo-tree" then
@@ -16,7 +16,7 @@ end
 -- 左键点击图标或文件名，在编辑区打开文件，保留侧栏。
 function M.select(buf, _, button)
   if button ~= "l" or vim.fn.buflisted(buf) ~= 1 then return end
-  local win = editor()
+  local win = M.editor()
   if win == 0 then return end
   vim.api.nvim_set_current_win(win)
   vim.api.nvim_set_current_buf(buf)
@@ -61,7 +61,7 @@ end
 -- 从当前文件向两侧填充，只为可见区域附近的文件计算宽度和修改标记。
 function M.render()
   local prefix, offset = sidebar()
-  local current = vim.api.nvim_win_get_buf(editor())
+  local current = vim.api.nvim_win_get_buf(M.editor())
   local items, active, counts = files(current)
   -- 多个标签页时，右侧显示当前页和总页数。
   local pages = vim.fn.tabpagenr "$"
