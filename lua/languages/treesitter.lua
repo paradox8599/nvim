@@ -22,7 +22,10 @@ local function language(buf)
     if vim.b[buf].ts_highlight then ts.stop(buf) end
     return
   end
-  if not vim.b[buf].ts_highlight then return ts.language.get_lang(vim.bo[buf].filetype) end
+  -- CSV 和 TSV 使用 Neovim 内置的分列着色，跳过解析器加载和自动安装。
+  local ft = vim.bo[buf].filetype
+  if ft == "csv" or ft == "tsv" then return end
+  if not vim.b[buf].ts_highlight then return ts.language.get_lang(ft) end
 end
 
 -- 先确认解析器和高亮规则都可用。文件类型改变时撤销这里启动的高亮。
