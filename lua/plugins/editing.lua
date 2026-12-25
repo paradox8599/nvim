@@ -19,6 +19,28 @@ vim.api.nvim_create_autocmd("InsertEnter", {
   end,
 })
 
+-- 首次打开带标签的 Web 文件时加载。输入 > 补全结束标签，退出插入模式时同步标签名。
+local tag_types = { "html", "javascriptreact", "typescriptreact", "vue", "svelte", "astro" }
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = tag_types,
+  callback = function(event)
+    if vim.bo[event.buf].buftype ~= "" then return end
+    vim.pack.add { "https://github.com/windwp/nvim-ts-autotag" }
+    -- 插件加载后还会监听其他文件，显式限定范围，避免影响 Markdown 的 > 引用。
+    local enabled = {}
+    for _, ft in ipairs(tag_types) do
+      enabled[ft] = { enable_close = true, enable_rename = true }
+    end
+    require("nvim-ts-autotag").setup {
+      opts = { enable_close = false, enable_rename = false },
+      per_filetype = enabled,
+    }
+    -- 插件的 FileType 监听从下个文件生效，当前文件也要立即绑定。
+    require("nvim-ts-autotag.internal").attach(event.buf)
+    return true
+  end,
+})
+
 -- 普通模式下首次按 Ctrl-a 或 Ctrl-x 时加载 Dial，可视模式保留原生批量编号。
 local function dial(direction) require("plugins.dial").manipulate(direction, "normal") end
 
