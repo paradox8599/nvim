@@ -1,0 +1,164 @@
+# Neovim · native
+
+以 Neovim 0.13 为基础的个人配置，日常用于 Markdown 和代码编辑。插件由内置 `vim.pack` 管理；补全、诊断、语言服务和撤销树都用 Neovim 自带的功能。`native` 分支可以与 `main` 上的 AstroNvim 并行使用。
+
+## 第一次启动
+
+准备 **Neovim 0.13+** 和 **Git**，确认 `nvim --version` 和 `git --version` 能运行。建议终端使用 Nerd Font，以便显示文件图标和诊断标记。首次安装需能访问 GitHub。
+
+### macOS、Linux、WSL
+
+下面假设目标目录尚不存在。`nn` 只为这次启动设置 `NVIM_APPNAME`，配置、插件、Mason 工具、状态和缓存均与普通 `nvim` 分开。
+
+```sh
+git clone --branch native https://github.com/paradox8599/nvim.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim-new"
+alias nn='NVIM_APPNAME=nvim-new nvim'
+nn
+```
+
+将 `alias` 那行加入 `~/.zshrc` 或 `~/.bashrc` 即可长期使用。已有 `nvim-new` 工作树时，只需设置别名。
+
+### Windows PowerShell
+
+```powershell
+$base = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { $env:LOCALAPPDATA }
+git clone --branch native https://github.com/paradox8599/nvim.git (Join-Path $base 'nvim-new')
+function nn {
+    $old = $env:NVIM_APPNAME
+    try { $env:NVIM_APPNAME = 'nvim-new'; nvim @args }
+    finally { $env:NVIM_APPNAME = $old }
+}
+nn
+```
+
+将 `function nn { ... }` 整段加入 `$PROFILE` 可在新终端中复用。WSL 中运行 Linux 版 Neovim 时，用上面的 Shell 命令。
+
+### 确认环境
+
+1. 首次启动确认安装插件。`vim.pack` 根据 [锁文件](nvim-pack-lock.json) 一次下载缺少的插件，许多功能仍会等到首次使用才加载。
+2. 执行 `:checkhealth config`，按实际需要补齐工具。若启动卡在插件安装前，先从终端运行 `nn -u NONE "+checkhealth config"`，跳过 `init.lua`。不要加 `--clean`，它会跳过配置目录。
+3. 用 `:echo stdpath('config')` 确认配置目录。在该目录运行 `nn README.md` 打开本文，试试 `Space fs` 查标题、`Space fk` 查映射、`Space fn` 回看通知。
+
+## 外部依赖
+
+`:checkhealth config` 只在调用时检查环境。`ERROR` 表示版本或插件安装的基础条件不满足，`WARNING` 标出受影响的功能。可选工具缺失只给出说明。它会查询 `rg` 和 `tree-sitter` 的版本，其他工具主要检查命令是否可见，不会试装软件或编译解析器。
+
+| 要用的功能 | 需要准备 |
+| --- | --- |
+| 全文搜索、项目替换、TODO、Markdown 项目扫描 | 安装 ripgrep（命令 `rg`，项目替换要求 14+）。文件名搜索还可用 `fd` / `fdfind` |
+| 安装新的 Tree-sitter 语法解析器 | `curl`、`tar`、C 编译器和 `tree-sitter` CLI 0.26.1+。缺少 CLI 时会尝试由 Mason 安装；系统已有旧版时需升级 |
+| Mason 下载和解压 | macOS、Linux、WSL 准备 `curl` 或 `wget`、`tar`、`gzip`、`unzip`。Windows 准备 PowerShell、`tar` 和 7-Zip（`7z`）等解压工具 |
+| Web、JSON、YAML 和 Shell 语言工具 | 通过 npm 安装的工具需要 Node.js 和 npm |
+| Python 工具和 mdformat | Python 3，带 `venv` 和 `pip`。部分 Linux 发行版需单独装 `python3-venv` |
+| 可选终端程序 | Git 界面 `lazygit`、文件管理器 `yazi`、容器管理 `lazydocker`、系统监视器 `bottom`（命令 `btm`）。Herdr 仅在其面板内启用 |
+
+C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Windows 使用 MSVC 时从开发者终端启动，确保 `cl` 可用。WSL 请在 Linux 环境里准备开发工具。
+
+### 剪贴板与图片
+
+`Space y` / `Space p` 使用 Neovim 的 `+` 寄存器，`Space mp` 单独读取 PNG 截图。普通粘贴能用，不代表终端能读取图片。
+
+| 环境 | 文本剪贴板 | Markdown 截图 |
+| --- | --- | --- |
+| macOS | 系统 `pbcopy`、`pbpaste` | 系统 `osascript`，兼容 TIFF |
+| Linux / Wayland | `wl-clipboard` | `wl-paste`，按 `WAYLAND_DISPLAY` 选择 |
+| Linux / X11 | `xclip` 或 `xsel` | `xclip` |
+| Windows | `win32yank.exe` 或 `clip` 与 PowerShell | Windows PowerShell 的 `powershell.exe` |
+| WSL | WSLg 下可用 `wl-clipboard`，也可用 `win32yank.exe` | 读取 Windows 宿主剪贴板，要求开启互操作并能找到 `powershell.exe`，不会回退到 WSLg |
+
+- `Space mi` 在支持 Kitty 图形协议的终端中预览本地图片。非 PNG 格式建议装 ImageMagick，Windows 请确认 `magick` 可用，系统自带的 `convert.exe` 不是图片转换器。终端不支持预览时交给系统默认应用。
+- Windows 也请用 `assets/shot.png` 这样的相对链接。补全不处理盘符路径，反斜杠形式的目录前缀在 `Space mr` 改名时可能丢失。
+
+## 常用操作
+
+`Space` 是前缀键。`Space ff` 表示依次按空格、`f`、`f`。按下组合键的前缀后停顿约 300 ms 可看到 which-key 提示。`Space fk` 搜索当前可用的各模式映射，回车关闭列表。以下默认是普通模式。
+
+| 按键 | 操作 |
+| --- | --- |
+| `j` / `k` | 按屏幕行移动。`gj` / `gk` 和 `5j` / `5k` 按实际行移动，`dj` 等操作保持原义 |
+| `Tab` / `Shift-Tab` / `Ctrl-^` | 下一个、上一个、最近使用的缓冲区。终端能区分 `Ctrl-i` 和 `Tab` 时，`Ctrl-i` 仍可向前跳转 |
+| `Ctrl-h/j/k/l` | 切换分屏；在 Herdr 内到达边界时，尝试切到相邻面板 |
+| `Ctrl-s` / `Space c` | 有改动才保存 / 关闭缓冲区并保留分屏 |
+| `Space q` 或 `Ctrl-q` / `Space Q` | 关闭当前窗口 / 退出全部窗口。未保存时先确认 |
+| `Space bd` | 对比左侧磁盘快照和右侧编辑内容。在快照里按 `q` 或 `Space c` 退出对比 |
+| `Space yy` / `Space p` | 复制整行到系统剪贴板 / 从系统剪贴板粘贴。可视模式用 `Space y` 复制选区 |
+| `Space Space u` | 打开或关闭撤销树，`j` / `k` 浏览版本 |
+| `Space e` / `Space o` | 开关文件树 / 在树与编辑窗口间切换。树内 `h`、`l` 收展或打开，`[b`、`]b` 切换视图，`Y` 复制路径 |
+| `Space ff` / `Space fF` | 按文件名搜索 / 包含隐藏和忽略的文件，仍排除 `.git` |
+| `Space fw` / `Space fc` / `Space ft` | 搜索正文、光标下的词、TODO 和 FIXME 等注释 |
+| `Space fb` / `Space fo` / `Space fn` | 缓冲区、最近文件、通知历史 |
+| `Space ss` / `Space sg` | 当前文件 / 项目替换。可视模式用选区预填；`Space se` / `Space sw` 用光标词预填 |
+| `Space fs` / `Space fS` | 当前文件 / 工作区符号；在 Markdown 中搜索标题 |
+| `Space fd` / `Space fD` | 当前文件 / 当前工作目录已有的诊断 |
+| `Space tw` / `Space td` / `Space tb` | 开关 Yazi、Lazydocker、bottom 浮动终端 |
+
+### Markdown
+
+阅读时渲染全文，插入模式只展开当前块的源码。`Space um` 切换所有 Markdown 文档的渲染。输入本地链接时用 `/` 进入目录、`#` 补全标题。
+
+| 按键 | 操作 |
+| --- | --- |
+| `Enter` / `o` | 普通模式回车跟随链接；插入模式行尾回车或普通模式 `o` 续写列表和引用，空项退出 |
+| `Ctrl-a` / `Ctrl-x` | 光标在任务框上时切换勾选状态，也可增减数字 |
+| `Space mt` / `Space mT` | 找本文 / 项目里的未完成任务 |
+| `Space mb` / `Space mB` / `Space mc` | 查文档反链、章节反链、检查本地链接 |
+| `Space mh` / `Space ml` / `Space mj` / `Space mk` | 整节提升、降级、下移、上移 |
+| `ih` / `ah`、`ic` / `ac` | 章节或代码块文本对象。例如 `vih` 选章节正文，`vac` 连代码围栏一起选 |
+| `Space mp` / `Space mi` | 粘贴截图到文档旁的 `assets/` 并插入链接 / 预览本地图片 |
+| `Space mr` / `Space mu` | 重命名图片并在确认后**写入列出的引用文档** / 预览未发现引用的图片 |
+| `Space mw` / `Space ms` | 字数与阅读时间 / 切换当前窗口英文拼写检查 |
+| 选中后 `Space mb` / `mi` / `ms` / `mc` / `ml` | 依次为粗体、斜体、删除线、行内代码、用剪贴板网址创建链接。每组都以空格开头 |
+
+项目扫描从 Git 根目录开始，仓库外从当前文档目录开始。扫描遵守忽略规则，图片改名前请核对列出的文档；项目外的引用不会自动更新。
+
+### 代码与 Git
+
+- 补全：插入模式用 `Ctrl-n` / `Ctrl-p` 选择候选，`Ctrl-y` 确认，未选时接受首项；回车取消候选并换行。`Tab` / `Shift-Tab` 跳转片段占位符。
+- 导航：语言服务支持时，`gd` / `gD` 跳到定义 / 声明，`grr` / `gri` / `grt` 查引用、实现和类型定义，`[[` / `]]` 在当前文件的引用间移动。
+- 编辑：`Space lr` 重命名符号，`Space la` / `Space lA` 查看当前位置 / 文件级代码操作。`Space lh` 在当前行和全文提示间切换，`Space lH` 全局开关类型提示。
+- Git：`[g` / `]g` 在正文跳改动块，在文件树跳改动文件。`Space gp` 预览当前块，`Space gd` 与暂存区对比，`Space gb` 看当前行归属。
+- `Space gs` 暂存或取消暂存，`Space gr` 还原改动块，选中后可按行处理。`Space gR` 确认后还原整个缓冲区的未暂存改动，不自动写盘。
+- `Space gg` / `Space gf` / `Space gl` 打开 Lazygit、文件历史、仓库历史。`Space go` 在浏览器打开代码，`Space gy` 复制固定到提交的链接。
+
+## 语言工具
+
+首次打开有预设的文件时，按项目配置选工具，缺少的才请求 Mason 安装。已安装的工具不会改变选择顺序。项目内的 Node 命令查找到当前 Git 仓库根目录为止，可在子项目间共享。打开不熟悉的项目时留意：语言服务和格式化器可能运行项目提供的程序。
+
+- `:lua vim.print(vim.b.language_tools)` 查看当前文件的预设结果。实际连接的服务用 `:checkhealth vim.lsp` 查看。
+- `Space lf` 或 `:Format` 手动格式化，保存时不会触发。右下角显示工具名、是否有改动或失败原因。每次只使用一个格式化器；未指定外部工具且未禁用时，可使用语言服务的格式化能力。
+- `:Mason` 浏览、安装或更新工具，`:LspInstall` 选择语言服务。自动安装失败时看 `:MasonLog`，修好依赖后在 `:Mason` 重试。语法解析器独立管理，查看 `:TSLog`。
+- 文件达到 10,000 行或 256 KiB 时跳过 Tree-sitter 高亮和自动配对。普通 Markdown 的括号只做同行配对。
+
+| 文件或项目 | 选择规则 |
+| --- | --- |
+| Markdown | 默认 rumdl。最近的配置优先，同目录按 rumdl、mdformat、Prettier 排序。手动查链接仍用 rumdl |
+| Lua | LuaLS 提供语言服务，StyLua 格式化 |
+| Python | 默认 ty 做类型分析，Ruff 检查和格式化。识别 BasedPyright、Pyrefly、Pyright 和 Black 的项目配置 |
+| JS、TS、JSX、TSX | TypeScript 7 提供语言服务，默认 Prettier。检查按项目选 Biome、Oxlint 或 ESLint。Deno 项目交给 Deno |
+| Vue、Svelte、Astro | 识别框架依赖或配置后才启动对应服务。Vue 额外用 vtsls 支持脚本；识别到 Tailwind 时再加载对应服务 |
+| HTML、CSS、SCSS、Less、GraphQL | HTML 和样式文件有对应语言服务；GraphQL 只按项目选 Web 工具。SCSS、Less 不交给 Biome |
+| JSON、JSONC、YAML | jsonls / yamlls 提供结构补全和校验。JSON 按 Web 配置选格式化器，YAML 仅在项目指定 Prettier 时格式化 |
+| Shell、TOML | `sh` / `bash` 使用 bashls、ShellCheck、shfmt。TOML 默认 Tombi，有 Taplo 配置时可沿用 Taplo |
+| Dockerfile、Compose | 分别使用 Dockerfile 和 Compose 服务；Compose 沿用 YAML 格式化规则 |
+| Rust、Go、C/C++ | 识别到项目标记才启动 rust-analyzer、gopls 或 clangd。Rust 和 Go 还需系统提供 `cargo` 和 `go` |
+| Nix | 由 Nix 环境提供 `nixd` |
+
+**Prettier 和 Biome**：离文件更近的配置优先，同目录优先 Biome。若 Biome 关闭了格式化且有 Prettier 配置，则由 Prettier 格式化，Biome 仍可负责检查。
+
+完整规则见 [presets.lua](lua/languages/presets.lua)，工具包名与前置条件见 [servers.lua](lua/languages/servers.lua)。
+
+## 配置入口
+
+从 [init.lua](init.lua) 查看加载顺序。大多数按键与对应功能放在一起，使用 [map](lua/lib/map.lua) 同时定义动作和说明。which-key 和快捷键搜索会读取这些说明。
+
+| 位置 | 职责 |
+| --- | --- |
+| [lua/config](lua/config) | 基础选项、通用按键、缓冲区、磁盘对比、[环境自检](lua/config/health.lua) |
+| [lua/ui](lua/ui) | 配色、状态栏、文件标签、命令行、通知和按键提示 |
+| [lua/plugins](lua/plugins) | 文件树、搜索、Git、自动配对等插件的加载和按键 |
+| [lua/integrations](lua/integrations) | Herdr 导航、外部终端工具和 Git 网页链接 |
+| [lua/languages](lua/languages) | 语言预设、安装、补全、诊断、格式化和 Markdown 操作 |
+| [after/ftplugin/markdown.lua](after/ftplugin/markdown.lua) | Markdown 局部映射和文件类型切换时的清理 |
+| [queries/markdown](queries/markdown) 与 [after/queries/markdown](after/queries/markdown) | 标题、折叠与高亮规则 |
+
+修改 Lua 配置后可在仓库根目录运行 `stylua --check --verify init.lua lua after`。若 StyLua 只由 Mason 安装，它所在的目录未必在外部终端的 `PATH` 中。
