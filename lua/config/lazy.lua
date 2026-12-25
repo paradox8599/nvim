@@ -68,6 +68,8 @@ local function setup()
   local lazy = require "lazy"
   lazy.setup {
     root = root,
+    -- 关闭独立的全屏遮罩，避免它也继承浮窗边框。
+    ui = { border = vim.o.winborder, backdrop = 100 },
     spec = require "config.plugins",
     -- 等锁定版本就绪后再加载任何编辑插件。
     defaults = { lazy = true },

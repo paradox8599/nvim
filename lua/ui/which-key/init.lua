@@ -75,8 +75,15 @@ end
 require("which-key").setup {
   -- 停顿 300 毫秒后提示，不改变 Neovim 的按键等待时间。
   delay = 300,
-  -- 允许遮住光标，避免靠近底部时菜单被压缩。
-  win = { no_overlap = false },
+  -- 把操作提示放进下边框，避免独立的帮助浮窗再套一层边框。
+  show_help = false,
+  win = {
+    -- 允许遮住光标，避免靠近底部时菜单被压缩。
+    no_overlap = false,
+    border = vim.o.winborder,
+    footer = " Esc close   Backspace back   Ctrl-D/U scroll ",
+    footer_pos = "center",
+  },
   triggers = triggers,
   spec = spec,
   -- 只转换显示文字，不更改映射。

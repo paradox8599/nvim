@@ -12,6 +12,8 @@ vim.opt.cursorlineopt = "number"
 vim.opt.signcolumn = "yes"
 -- 所有分屏共用底部一条状态栏，显示当前窗口的信息。
 vim.opt.laststatus = 3
+-- 诊断、悬浮文档等原生浮窗的默认边框，插件窗口也沿用此样式。
+vim.opt.winborder = "rounded"
 -- 滚动时尽量在光标上下各保留 8 个屏幕行，便于阅读上下文。
 vim.opt.scrolloff = 8
 

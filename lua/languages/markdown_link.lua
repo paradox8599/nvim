@@ -191,7 +191,7 @@ function M.show_image(path)
       title = " " .. vim.fs.basename(path) .. " ",
       width = 0.8,
       height = 0.8,
-      border = "rounded",
+      border = vim.o.winborder,
       keys = { ["<Esc>"] = "close" },
     }
     snacks.image.buf.attach(win.buf, { src = path })

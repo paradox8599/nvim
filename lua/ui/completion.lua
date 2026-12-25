@@ -5,7 +5,7 @@ local M = {}
 -- 左侧显示类型图标，名称和附加说明依次排在后面。
 vim.opt.completeitemalign = { "kind", "abbr", "menu" }
 -- 插入模式和命令行共用补全菜单边框。
-vim.opt.pumborder = "rounded"
+vim.opt.pumborder = vim.o.winborder
 -- 给右侧文档留出空间，限制长签名和候选列表占用的屏幕范围。
 vim.opt.pumheight = 10
 vim.opt.pummaxwidth = 60

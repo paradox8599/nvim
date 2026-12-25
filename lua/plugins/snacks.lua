@@ -2,6 +2,14 @@
 
 local snacks = require "snacks"
 
+-- Picker 的最小尺寸不含边框，小窗口里给四条边各留一格。
+local function fit(layout)
+  local box = layout.layout
+  box.min_width = math.min(box.min_width, vim.o.columns - 2)
+  box.min_height = math.min(box.min_height, vim.o.lines - 2)
+end
+snacks.config.picker = { layouts = { vertical = { config = fit }, select = { config = fit } } }
+
 -- 状态栏上方从下往上排列，按文字宽度收缩。长消息只露出第一行。
 snacks.config.notifier = {
   style = "minimal",

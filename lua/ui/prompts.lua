@@ -12,7 +12,7 @@ end
 -- 重命名等文本输入使用单行浮窗，连同上下边框一起居中。
 local function input(opts, on_confirm)
   local win = {
-    border = "rounded",
+    border = vim.o.winborder,
     row = function() return math.floor((vim.o.lines - 3) / 2) end,
     keys = { i_cr = { "<CR>", enter, mode = { "i", "n" }, expr = false } },
   }

@@ -17,7 +17,7 @@ local function center()
     row = math.floor((vim.o.lines - 3) / 2),
     col = math.floor((vim.o.columns - width - 2) / 2),
     width = width,
-    border = "rounded",
+    border = vim.o.winborder,
   })
 end
 
