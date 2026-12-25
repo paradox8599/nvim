@@ -4,11 +4,6 @@
       "rev": "87ec4dd1e6e2a1094dd8db01397772f880d416e4",
       "src": "https://github.com/b0o/SchemaStore.nvim"
     },
-    "astrotheme": {
-      "rev": "83c077c29195882f9583b45ea41154b2fb8935fb",
-      "src": "https://github.com/AstroNvim/astrotheme",
-      "version": "4.0.0 - 5.0.0"
-    },
     "catppuccin": {
       "rev": "0fc09c2756ba025daca0ade5134665cadd78c5c9",
       "src": "https://github.com/catppuccin/nvim"
@@ -102,11 +97,6 @@
       "src": "https://github.com/folke/todo-comments.nvim",
       "version": "1.0.0 - 2.0.0"
     },
-    "tokyonight.nvim": {
-      "rev": "545d72cde6400835d895160ecb5853874fd5156d",
-      "src": "https://github.com/folke/tokyonight.nvim",
-      "version": "4.0.0 - 5.0.0"
-    },
     "treesj": {
       "rev": "9f349ba62c524f065d6f43254d731ddf8319b9bf",
       "src": "https://github.com/Wansmer/treesj"
@@ -115,10 +105,6 @@
       "rev": "6b58234de921437836efe27714b2026ed2ee235a",
       "src": "https://github.com/altermo/ultimate-autopair.nvim",
       "version": "'v0.6'"
-    },
-    "vscode.nvim": {
-      "rev": "a2aee499c7276228956eee6313b60639ea37a741",
-      "src": "https://github.com/Mofiqul/vscode.nvim"
     },
     "which-key.nvim": {
       "rev": "fcbf4eea17cb299c02557d576f0d568878e354a4",

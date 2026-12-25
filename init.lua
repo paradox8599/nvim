@@ -18,7 +18,7 @@ require "ui.feedback"
 -- 通用输入框和选择菜单居中显示。
 require "ui.prompts"
 
--- 在原生状态栏左侧显示当前模式。
+-- 底部状态栏显示模式、文件、Git、诊断和位置信息。
 require "ui.statusline"
 
 -- 顶部常驻文件栏，按缓冲区切换顺序排列。

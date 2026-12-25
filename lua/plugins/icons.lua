@@ -9,7 +9,7 @@ vim.pack.add {
 local icons = require "mini.icons"
 icons.setup()
 
--- 沿用主题的语法配色，避免默认图标在浅色背景上过淡。
+-- 沿用 Mocha 的语法配色，让文件图标和补全菜单保持一致。
 local function match_theme()
   local colors = {
     Blue = "Label",
@@ -26,7 +26,7 @@ local function match_theme()
   end
 end
 
--- 初次加载和切换深浅色时重新关联图标颜色。
+-- 初次加载和重新应用配色时关联图标颜色。
 match_theme()
 vim.api.nvim_create_autocmd("ColorScheme", { callback = match_theme })
 

@@ -1,4 +1,4 @@
--- 原生补全菜单。沿用命令行的圆角和文件栏的图标，随主题切换配色。
+-- 原生补全菜单。沿用命令行的圆角和文件栏的图标。
 local icons = require "plugins.icons"
 local M = {}
 
@@ -23,14 +23,6 @@ local function colors()
       ctermbg = bg.ctermbg,
       bold = bold,
     })
-  end
-  -- 浮窗复用 Pmenu 时先保留其原色，避免补全菜单的调整影响其他浮窗。
-  if vim.api.nvim_get_hl(0, { name = "NormalFloat" }).link == "Pmenu" then
-    paint("NormalFloat", menu, menu)
-  end
-  -- Astrotheme 的文件树选中行复用 PmenuSel。只保留底色，让图标和 Git 状态沿用各自的颜色。
-  if vim.api.nvim_get_hl(0, { name = "NeoTreeCursorLine", create = false }).link == "PmenuSel" then
-    vim.api.nvim_set_hl(0, "NeoTreeCursorLine", { bg = selected.bg, ctermbg = selected.ctermbg })
   end
   paint("Pmenu", normal, menu)
   paint("PmenuBorder", get "NonText", menu)

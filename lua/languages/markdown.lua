@@ -126,12 +126,4 @@ render.setup {
   latex = { enabled = false },
 }
 
--- 切换主题会清空上一套主题定义的高亮。先补齐新主题缺少的默认链接，再刷新组合色。
-api.nvim_create_autocmd("ColorScheme", {
-  callback = function()
-    local colors = require "render-markdown.core.colors"
-    colors.init()
-    colors.reload()
-  end,
-})
 vim.cmd.packadd "render-markdown.nvim"

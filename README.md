@@ -92,7 +92,6 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space f` `Enter` | 继续上次搜索，保留筛选内容、选中项和列表位置 |
 | `Space ff` / `Space fF` | 按文件名搜索 / 包含隐藏和忽略的文件，仍排除 `.git` |
 | `Space fw` / `Space fc` / `Space ft` | 搜索正文、光标下的词、TODO 和 FIXME 等注释 |
-| `Space fT` | 切换主题。上下移动实时预览，`Enter` 确认并记住本机选择，`Esc` 取消 |
 | `Space fb` / `Space fo` / `Space fn` | 缓冲区、最近文件、通知历史 |
 | `Space ss` / `Space sg` | 当前文件 / 项目替换。可视模式用选区预填；`Space se` / `Space sw` 用光标词预填 |
 | `Space fs` / `Space fS` | 当前文件 / 工作区符号；在 Markdown 中搜索标题 |
@@ -101,9 +100,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 ### 主题
 
-`Space fT` 可以对比 Catppuccin 的 `Mocha · Built-in`（内置微调版，默认）和 `Mocha · Official`（官方插件原色），也可选 Tokyo Night（Night）、VS Code Dark 和 Astrodark。选择保存在 `stdpath('state')/theme`，各机器互不影响。
-
-配色跟随终端明暗，两款 Mocha 切换到各自的 Latte，其余主题对应 Tokyo Night Day、VS Code Light 和 Astrolight。[主题微调](lua/ui/theme_highlights.lua) 只在深色模式生效，官方 Mocha 不套用内置版的调整。
+固定使用官方 Catppuccin Mocha，终端切换到浅色外观时仍保持深色。
 
 ### Markdown
 
