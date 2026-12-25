@@ -52,6 +52,8 @@ map("n", "<leader>ft", function()
   require "plugins.todo"
   pick "todo_comments"
 end, "Find TODO comments")
+-- 预览主题，回车记住本机选择，Esc 恢复原配色。
+map("n", "<leader>fT", require("ui.colors").pick, "Find themes")
 -- 搜索光标下的完整单词，按字面匹配。
 map("n", "<leader>fc", function() pick "grep_word" end, "Find word under cursor")
 -- 在已打开的缓冲区中筛选。

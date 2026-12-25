@@ -9,7 +9,7 @@ vim.pack.add {
 local icons = require "mini.icons"
 icons.setup()
 
--- 沿用 Catppuccin 的语法配色，避免默认图标在浅色背景上过淡。
+-- 沿用主题的语法配色，避免默认图标在浅色背景上过淡。
 local function match_theme()
   local colors = {
     Blue = "Label",
@@ -28,6 +28,6 @@ end
 
 -- 初次加载和切换深浅色时重新关联图标颜色。
 match_theme()
-vim.api.nvim_create_autocmd("ColorScheme", { pattern = "catppuccin", callback = match_theme })
+vim.api.nvim_create_autocmd("ColorScheme", { callback = match_theme })
 
 return icons
