@@ -48,6 +48,10 @@ map("n", "<leader>@", "@", "Replay specified macro")
 -- Space Space u 按需加载并开关内置撤销树，按 j/k 切换正文版本。
 map("n", "<leader><leader>u", "<Cmd>packadd nvim.undotree<CR><Cmd>Undotree<CR>", "Toggle undo tree")
 
+-- 打开插件和语言工具管理界面，Mason 仍按需加载。
+map("n", "<leader>tl", "<Cmd>Lazy<CR>", "Open Lazy")
+map("n", "<leader>tm", "<Cmd>Mason<CR>", "Open Mason")
+
 -- 复制到系统剪贴板：普通模式下用 Space yy 复制整行，选中后用 Space y 复制选区。
 map({ "n", "x" }, "<leader>y", '"+y', "Yank to system clipboard")
 

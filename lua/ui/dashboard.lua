@@ -102,5 +102,10 @@ vim.api.nvim_create_autocmd("VimEnter", {
     local snacks = require "plugins.snacks"
     snacks.config.dashboard = { sections = sections(snacks), formats = { file = filename } }
     snacks.dashboard.setup()
+    -- 仅在首页覆盖 Snacks 默认的关闭缓冲区操作，正文里的 q 仍用于录制宏。
+    if vim.bo.filetype == "snacks_dashboard" then
+      local map = require "lib.map"
+      map("n", "q", "<Cmd>confirm qall<CR>", "Quit Neovim", 0)
+    end
   end,
 })

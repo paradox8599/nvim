@@ -79,7 +79,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 ## 常用操作
 
-空启动时，首页的 Recent Files 先列出当前目录下最近打开的 5 个文件，其他项目按最近访问时间排序，每组最多 3 个。独立 Git 仓库各自成组，其他文件按所在目录分组。按 `1`–`9` 直接打开，窗口较小时自动减少条目。`Space fo` 搜索完整历史。
+空启动时，首页的 Recent Files 先列出当前目录下最近打开的 5 个文件，其他项目按最近访问时间排序，每组最多 3 个。独立 Git 仓库各自成组，其他文件按所在目录分组。按 `1`–`9` 直接打开，窗口较小时自动减少条目。`Space fo` 搜索完整历史，`q` 退出 Neovim。
 
 `Space` 是前缀键。`Space ff` 表示依次按空格、`f`、`f`。按下组合键的前缀后停顿约 300 ms 可看到 which-key 提示。`Space fk` 搜索当前可用的各模式映射，回车关闭列表。以下默认是普通模式。
 
@@ -104,6 +104,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space ss` / `Space sg` | 当前文件 / 项目替换。可视模式用选区预填；`Space se` / `Space sw` 用光标词预填 |
 | `Space fs` / `Space fS` | 当前文件 / 工作区符号；在 Markdown 中搜索标题 |
 | `Space fd` / `Space fD` | 当前文件 / 当前工作目录已有的诊断 |
+| `Space tl` / `Space tm` | 打开 Lazy 插件管理 / Mason 语言工具管理 |
 | `Space tw` / `Space td` / `Space tb` | 开关 Yazi、Lazydocker、bottom 浮动终端 |
 
 ### 主题
