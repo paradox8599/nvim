@@ -2,6 +2,7 @@
 
 local autopairs = require "ultimate-autopair"
 local large = require "lib.large"
+local enabled = true
 autopairs.init {
   autopairs.extend_default {
     -- 命令行和搜索保持原生输入。
@@ -12,7 +13,8 @@ autopairs.init {
       -- 跳过特殊缓冲区和 Tree-sitter 能识别的注释。
       cond = {
         cond = function(fn)
-          return vim.bo.buftype == ""
+          return enabled
+            and vim.bo.buftype == ""
             and not fn.in_node { "comment", "line_comment", "block_comment" }
         end,
       },
@@ -46,3 +48,9 @@ autopairs.init {
     },
   },
 }
+
+-- 只停用配对规则，保留上面单独定义的补全和 Markdown 回车行为。
+return function()
+  enabled = not enabled
+  vim.notify("Automatic pairs: " .. (enabled and "on" or "off"))
+end

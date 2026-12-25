@@ -8,6 +8,21 @@ map("n", "<Esc>", vim.fn.maparg("<C-l>", "n"), "Clear search and multicursors, r
 -- 普通和可视模式下用 Ctrl-S 按需保存整个文件，插入模式保留原生的函数签名提示。
 map({ "n", "x" }, "<C-s>", "<Cmd>update<CR>", "Save if changed")
 
+-- 缩进后重新选中原来的文本，便于连续调整。
+map("x", "<Tab>", ">gv", "Indent selection")
+map("x", "<S-Tab>", "<lt>gv", "Unindent selection")
+
+-- 只改变当前窗口中当前文件的显示，不影响其他分屏。
+local function window_toggle(key, option, label)
+  map("n", "<leader>u" .. key, function()
+    local win = vim.wo[0][0]
+    win[option] = not win[option]
+    vim.notify(label .. ": " .. (win[option] and "on" or "off"))
+  end, "Toggle " .. label:lower())
+end
+window_toggle("w", "wrap", "Line wrap")
+window_toggle("s", "spell", "Spell check")
+
 -- Space q 或 Ctrl-q 关闭当前窗口，最后一个窗口关闭时退出 Neovim。矩形选择仍可用 Ctrl-v。
 map("n", { "<leader>q", "<C-q>" }, "<Cmd>confirm quit<CR>", "Quit window")
 -- Space Q 退出所有窗口，遇到未保存的修改时先询问。

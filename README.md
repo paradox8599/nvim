@@ -79,7 +79,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 ## 常用操作
 
-空启动时，首页的 Recent Files 先列出当前目录下最近打开的 5 个文件，其他项目按最近访问时间排序，每组最多 3 个。独立 Git 仓库各自成组，其他文件按所在目录分组。按 `1`–`9` 直接打开，窗口较小时自动减少条目。`Space fo` 搜索完整历史，`q` 退出 Neovim。
+空启动时，首页的 Recent Files 先列出当前目录下最近打开的 5 个文件，其他项目按最近访问时间排序，每组最多 3 个。独立 Git 仓库各自成组，其他文件按所在目录分组。按 `1`–`9` 直接打开，窗口较小时自动减少条目。`Space fO` 搜索完整历史，`q` 退出 Neovim。
 
 `Space` 是前缀键。`Space ff` 表示依次按空格、`f`、`f`。按下组合键的前缀后停顿约 300 ms 可看到 which-key 提示。`Space fk` 搜索当前可用的各模式映射，回车关闭列表。以下默认是普通模式。
 
@@ -87,6 +87,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | --- | --- |
 | `j` / `k` | 按屏幕行移动。`gj` / `gk` 和 `5j` / `5k` 按实际行移动，`dj` 等操作保持原义 |
 | `Tab` / `Shift-Tab` / `Ctrl-^` | 下一个、上一个、最近使用的缓冲区。终端能区分 `Ctrl-i` 和 `Tab` 时，`Ctrl-i` 仍可向前跳转 |
+| 选中后 `Tab` / `Shift-Tab` | 增加 / 减少缩进，保留选区 |
 | `Ctrl-h/j/k/l` | 切换分屏；在 Herdr 内到达边界时，尝试切到相邻面板 |
 | `Ctrl-s` / `Space c` | 有改动才保存 / 关闭缓冲区并保留分屏 |
 | `Space bc` / `Space bC` | 关闭其他文件 / 关闭全部文件并留下空白页。保留分屏和侧栏，未保存的修改逐个确认 |
@@ -96,12 +97,18 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space bd` | 对比左侧磁盘快照和右侧编辑内容。在快照里按 `q` 或 `Space c` 退出对比 |
 | `Space yy` / `Space p` | 复制整行到系统剪贴板 / 从系统剪贴板粘贴。可视模式用 `Space y` 复制选区 |
 | `Space Space u` | 打开或关闭撤销树，`j` / `k` 浏览版本 |
+| `Space uw` / `Space us` | 切换当前窗口的自动折行 / 拼写检查。默认检查英文、忽略中日韩文字，保留文件自定义的拼写语言 |
+| `Space ua` | 全局开关自动配对，保留 Markdown 列表续写和补全回车行为 |
 | `Space e` / `Space o` | 开关文件树 / 在树与编辑窗口间切换。树内 `h`、`l` 收展或打开，`[b`、`]b` 切换视图，`Y` 复制路径 |
 | `Space f` `Enter` | 继续上次搜索，保留筛选内容、选中项和列表位置 |
 | `Space ff` / `Space fF` | 按文件名搜索 / 包含隐藏和忽略的文件，仍排除 `.git` |
 | `Space fw` / `Space fc` / `Space ft` | 搜索正文、光标下的词、TODO 和 FIXME 等注释 |
-| `Space fb` / `Space fo` / `Space fn` | 缓冲区、最近文件、通知历史 |
+| `Space fW` / `Space fl` | 包含隐藏和忽略文件的全文搜索（排除 `.git`） / 搜索当前缓冲区的行 |
+| `Space fo` / `Space fO` | 当前工作目录（含子目录） / 全局最近文件 |
+| `Space fb` / `Space fr` / `Space fn` | 缓冲区、寄存器、通知历史 |
+| `Space fC` / `Space fh` / `Space f;` | 搜索命令、帮助、全部 Snacks Picker |
 | `Space ss` / `Space sg` | 当前文件 / 项目替换。可视模式用选区预填；`Space se` / `Space sw` 用光标词预填 |
+| 选中后 `Space sv` | 在两个输入框中依次填写查找原文（区分大小写）和替换文本，留空替换框可删除。只匹配完全落在原选区内的单行文本，矩形选区跳过仅覆盖一部分的宽字符和 Tab。输入时 `Esc` 取消，确认时 `y` 替换、`n` 跳过、`a` 全部替换、`q` 停止、`l` 替换当前项后停止。一次 `u` 撤销整批修改 |
 | `Space fs` / `Space fS` | 当前文件 / 工作区符号；在 Markdown 中搜索标题 |
 | `Space fd` / `Space fD` | 当前文件 / 当前工作目录已有的诊断 |
 | `Space tl` / `Space tm` | 打开 Lazy 插件管理 / Mason 语言工具管理 |
@@ -140,17 +147,20 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `ih` / `ah`、`ic` / `ac` | 章节或代码块文本对象。例如 `vih` 选章节正文，`vac` 连代码围栏一起选 |
 | `Space mp` / `Space mi` | 粘贴截图到文档旁的 `assets/` 并插入链接 / 预览本地图片 |
 | `Space mr` / `Space mu` | 重命名图片并在确认后**写入列出的引用文档** / 预览未发现引用的图片 |
-| `Space mw` / `Space ms` | 字数与阅读时间 / 切换当前窗口英文拼写检查 |
+| `Space mw` | 字数与阅读时间 |
 | 选中后 `Space mb` / `mi` / `ms` / `mc` / `ml` | 依次为粗体、斜体、删除线、行内代码、用剪贴板网址创建链接。每组都以空格开头 |
 
 项目扫描从 Git 根目录开始，仓库外从当前文档目录开始。扫描遵守忽略规则，图片改名前请核对列出的文档；项目外的引用不会自动更新。
 
 ### 代码与 Git
 
+- 诊断：`gl` 或原生 `Ctrl-w d` 浮窗查看当前行全部诊断。`[d` / `]d` 跳到上一条 / 下一条，换成 `e` 只跳错误，`w` 只跳警告。支持次数前缀。
+- `Space ud` 全局开关诊断显示，`Space uv` / `Space uV` 分别切换行尾摘要 / 当前行下方的详情。
+- `Space lc` 重启当前缓冲区连接的语言服务，`Space li` 查看 LSP 状态。
 - 补全：插入模式用 `Ctrl-n` / `Ctrl-p` 选择候选，`Ctrl-y` 确认，未选时接受首项；回车取消候选并换行。`Tab` / `Shift-Tab` 跳转片段占位符。
 - 导航：语言服务支持时，`gd` / `gD` 跳到定义 / 声明，`grr` / `gri` / `grt` 查引用、实现和类型定义，`[[` / `]]` 在当前文件的引用间移动。
 - 编辑：`Space lr` 重命名符号，`Space la` / `Space lA` 查看当前位置 / 文件级代码操作。`Space lh` 在当前行和全文提示间切换，`Space lH` 全局开关类型提示。
-- Git：`[g` / `]g` 在正文跳改动块，在文件树跳改动文件。`Space gp` 预览当前块，`Space gd` 与暂存区对比，`Space gb` 看当前行归属。
+- Git：`[g` / `]g` 在正文跳改动块，在文件树跳改动文件。`vig` 选中当前改动块，`yig` 复制它。`Space gp` 预览当前块，`Space gd` 与暂存区对比，`Space gb` 看当前行归属。
 - `Space gs` 暂存或取消暂存，`Space gr` 还原改动块，选中后可按行处理。`Space gR` 确认后还原整个缓冲区的未暂存改动，不自动写盘。
 - `Space gg` / `Space gf` / `Space gl` 打开 Lazygit、文件历史、仓库历史。`Space go` 在浏览器打开代码，`Space gy` 复制固定到提交的链接。
 
@@ -188,6 +198,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | 位置 | 职责 |
 | --- | --- |
 | [lua/config](lua/config) | 基础选项、通用按键、缓冲区、磁盘对比、[环境自检](lua/config/health.lua) |
+| [lua/lib](lua/lib) | 共用的按键注册、选区处理、颜色计算和大文件判断 |
 | [lua/ui](lua/ui) | 配色、状态栏、文件标签、命令行、通知和按键提示 |
 | [lua/plugins](lua/plugins) | 文件树、搜索、Git、自动配对等插件的加载和按键 |
 | [lua/integrations](lua/integrations) | Herdr 导航、外部终端工具和 Git 网页链接 |

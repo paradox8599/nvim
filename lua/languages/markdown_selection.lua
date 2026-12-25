@@ -1,5 +1,6 @@
 -- Markdown 可视选区操作。保持原生 K 和 Surround 的 S，所有标记用一次编辑完成。
 local api = vim.api
+local selection = require "lib.selection"
 
 -- 只读取系统剪贴板中的单个网页地址。括号用尖括号包住，避免提前结束链接。
 local function clipboard_url()
@@ -31,32 +32,27 @@ end
 
 -- 字节列由 Neovim 计算，兼容中文、反向和整行选区。多行按行包裹，跳过空行。
 return function(style)
-  local mode = vim.fn.mode()
-  local rows = vim.fn.getregionpos(vim.fn.getpos "v", vim.fn.getpos ".", {
-    type = mode,
-    exclusive = vim.o.selection == "exclusive",
-  })
+  local rows = selection.rows()
   local href
   if style == "link" then
-    if #rows ~= 1 or mode == vim.keycode "<C-v>" then
+    if #rows ~= 1 or vim.fn.mode() == vim.keycode "<C-v>" then
       return vim.notify("Select text on a single line", vim.log.levels.WARN)
     end
     href = clipboard_url()
     if not href then return end
   end
-  local start = rows[1][1][2] - 1
-  local lines = api.nvim_buf_get_lines(0, start, start + #rows, false)
-  for i, positions in ipairs(rows) do
-    local first, last = positions[1][3], positions[2][3]
-    local line = lines[i]
-    -- 空行或块选区超出行尾时，getregionpos 返回第 0 列。
-    if first > 0 then
-      lines[i] = line:sub(1, first - 1)
-        .. wrap(line:sub(first, last), style, href)
-        .. line:sub(last + 1)
+  local lines = {}
+  for i, row in ipairs(rows) do
+    local line = row.line
+    if row.first <= row.last then
+      line = line:sub(1, row.first - 1)
+        .. wrap(line:sub(row.first, row.last), style, href)
+        .. line:sub(row.last + 1)
     end
+    lines[i] = line
   end
-  vim.cmd.normal { args = { vim.keycode "<Esc>" }, bang = true }
+  selection.leave()
+  local start = rows[1].lnum - 1
   api.nvim_buf_set_lines(0, start, start + #lines, false, lines)
-  api.nvim_win_set_cursor(0, { start + 1, math.max(0, rows[1][1][3] - 1) })
+  api.nvim_win_set_cursor(0, { rows[1].lnum, rows[1].first - 1 })
 end

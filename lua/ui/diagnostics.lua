@@ -2,15 +2,25 @@
 local color = require "lib.color"
 local severity = vim.diagnostic.severity
 
--- 从主题的错误、类型、函数和字符高亮取色，与文件栏的图标保持一致。
-local sources = { Error = "ErrorMsg", Warn = "Type", Info = "Function", Hint = "Character" }
+-- 标记列、行尾摘要和状态栏共用同一套级别、顺序、图标和主题取色来源。
+local levels = {
+  { sev = severity.ERROR, name = "Error", source = "ErrorMsg", icon = "󰅚" },
+  { sev = severity.WARN, name = "Warn", source = "Type", icon = "󰀪" },
+  { sev = severity.INFO, name = "Info", source = "Function", icon = "󰋽" },
+  { sev = severity.HINT, name = "Hint", source = "Character", icon = "󰌶" },
+}
+local icons = {}
+for _, item in ipairs(levels) do
+  icons[item.sev] = item.icon
+end
 
 -- 仅在启动和切换主题时计算。透明背景不强加底色，缺少主题色时沿用原生诊断色。
 local function colors()
   local function get(name) return vim.api.nvim_get_hl(0, { name = name, link = false }) end
   local normal = get "Normal"
-  for name, source in pairs(sources) do
-    local accent = get(source).fg or get("Diagnostic" .. name).fg
+  for _, item in ipairs(levels) do
+    local name = item.name
+    local accent = get(item.source).fg or get("Diagnostic" .. name).fg
     if accent then
       -- 底色混入 15% 主题色。浅色模式下加深文字和图标，避免黄色警告对比度过低。
       local bg = normal.bg and color.mix(normal.bg, accent, 0.15)
@@ -32,10 +42,18 @@ end
 colors()
 vim.api.nvim_create_autocmd("ColorScheme", { callback = colors })
 
--- 按严重程度区分错误、警告、信息和提示，使用与文件栏相同的 Nerd Font。
+-- 摘要只显示消息的第一行，色块两端各留一格。
+local summary = {
+  spacing = 2,
+  prefix = function(diagnostic) return " " .. icons[diagnostic.severity] end,
+  suffix = " ",
+  format = function(diagnostic) return diagnostic.message:match "[^\r\n]+" end,
+}
+
 return {
-  [severity.ERROR] = "󰅚",
-  [severity.WARN] = "󰀪",
-  [severity.INFO] = "󰋽",
-  [severity.HINT] = "󰌶",
+  levels = levels,
+  signs = { text = icons },
+  summary = summary,
+  other_lines = vim.tbl_extend("force", summary, { current_line = false }),
+  details = { current_line = true, overflow = "wrap" },
 }

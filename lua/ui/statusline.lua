@@ -2,7 +2,7 @@
 -- 布局沿用 ../nvim 的 AstroUI 风格，用留白和少量强调色分段，不画分隔符。
 
 local rgb = require "lib.color"
-local diagnostic_icons = require "ui.diagnostics"
+local diagnostic_specs = require("ui.diagnostics").levels
 
 local M = {}
 
@@ -43,14 +43,6 @@ for _, spec in ipairs(mode_specs) do
   mode_groups[#mode_groups + 1] = info
 end
 
-local severity = vim.diagnostic.severity
-local diagnostic_specs = {
-  { sev = severity.ERROR, name = "Error", source = "ErrorMsg" },
-  { sev = severity.WARN, name = "Warn", source = "Type" },
-  { sev = severity.INFO, name = "Info", source = "Function" },
-  { sev = severity.HINT, name = "Hint", source = "Character" },
-}
-
 local state = { recording = "" }
 
 local function get_hl(name)
@@ -62,8 +54,8 @@ local function fg(name, fallback) return get_hl(name).fg or fallback end
 
 local function set_hl(name, spec) vim.api.nvim_set_hl(0, name, spec) end
 
-local function mode_info()
-  local mode = vim.fn.mode(1)
+local function mode_info(mode)
+  mode = mode or vim.fn.mode(1)
   return modes[mode] or modes[mode:sub(1, 1)] or modes.n
 end
 
@@ -149,14 +141,7 @@ local function update_groups()
 
   for _, item in ipairs(diagnostic_specs) do
     local group = "Diagnostic" .. item.name
-    -- 内置 Catppuccin 没有主题化的 Diagnostic*，沿用诊断模块的语义取色组。
-    local color
-    if vim.g.colors_name == "catppuccin" then
-      color = fg(item.source, fg(group, muted))
-    else
-      color = fg(group, fg(item.source, muted))
-    end
-    set_hl("StatusDiag" .. item.name, base(color))
+    set_hl("StatusDiag" .. item.name, base(fg(group, fg(item.source, muted))))
   end
 
   set_hl("StatusEnv", base(fg("Type", muted), { bold = true }))
@@ -316,7 +301,7 @@ local function collect()
   for _, item in ipairs(diagnostic_specs) do
     local count = counts[item.sev]
     if count and count > 0 then
-      diag[#diag + 1] = seg("StatusDiag" .. item.name, diagnostic_icons[item.sev] .. " " .. count)
+      diag[#diag + 1] = seg("StatusDiag" .. item.name, item.icon .. " " .. count)
     end
   end
 
@@ -477,8 +462,14 @@ local function setup()
       vim.schedule(refresh)
     end,
   })
+  -- 原生补全在 i / ic / ix 间切换时会短暂移除输入词，此时强制重绘会让整词闪烁。
+  vim.api.nvim_create_autocmd("ModeChanged", {
+    group = group,
+    callback = function()
+      if mode_info(vim.v.event.old_mode) ~= mode_info(vim.v.event.new_mode) then redraw_status() end
+    end,
+  })
   vim.api.nvim_create_autocmd({
-    "ModeChanged",
     "BufEnter",
     "BufWinEnter",
     "BufFilePost",

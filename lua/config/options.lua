@@ -25,6 +25,9 @@ vim.opt.linebreak = true
 -- 折行后的续行与原行缩进对齐。
 vim.opt.breakindent = true
 
+-- 默认检查英文并忽略中日韩文字。文件类型和项目仍可单独指定拼写语言。
+if vim.o.spelllang == "en" then vim.opt.spelllang = { "en", "cjk" } end
+
 -- 显示下方指定的空白字符，普通的行内空格仍留白。
 vim.opt.list = true
 -- 用 » 标出 Tab 的起点，· 标出行尾空格，␣ 标出不换行空格。

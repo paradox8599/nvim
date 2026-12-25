@@ -1,10 +1,20 @@
 -- 按需加载 Snacks 的通用输入框和选择菜单，命令行和搜索仍由 UI2 显示。
 
+-- 用普通映射等末字写入后再提交。补全菜单打开时，回车只接受候选。
+local function enter(win)
+  if vim.fn.pumvisible() == 1 then
+    vim.api.nvim_feedkeys(vim.keycode "<C-y>", "ni", false)
+  else
+    win:execute "confirm"
+  end
+end
+
 -- 重命名等文本输入使用单行浮窗，连同上下边框一起居中。
 local function input(opts, on_confirm)
   local win = {
     border = "rounded",
     row = function() return math.floor((vim.o.lines - 3) / 2) end,
+    keys = { i_cr = { "<CR>", enter, mode = { "i", "n" }, expr = false } },
   }
   local options = vim.tbl_deep_extend("force", { win = win }, opts or {})
   require("plugins.snacks").input(options, on_confirm)

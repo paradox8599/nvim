@@ -8,6 +8,7 @@ local function on_attach(buf)
   -- 在当前文件的未暂存改动块之间跳转。
   map("n", "]g", function() gs.nav_hunk "next" end, "Next Git hunk", buf)
   map("n", "[g", function() gs.nav_hunk "prev" end, "Previous Git hunk", buf)
+  map({ "x", "o" }, "ig", gs.select_hunk, "Git hunk", buf)
   -- 在正文中预览当前改动块。
   map("n", "<leader>gp", gs.preview_hunk_inline, "Preview Git hunk", buf)
   -- 左侧暂存区，右侧当前文件。使用原生逐字符对比，保留 gp 的局部预览。

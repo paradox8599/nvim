@@ -11,6 +11,8 @@ vim.api.nvim_create_autocmd("InsertEnter", {
   end,
 })
 
+map("n", "<leader>ua", function() require "plugins.autopairs"() end, "Toggle automatic pairs")
+
 -- 首次打开带标签的 Web 文件时加载。输入 > 补全结束标签，退出插入模式时同步标签名。
 local tag_types = { "html", "javascriptreact", "typescriptreact", "vue", "svelte", "astro" }
 vim.api.nvim_create_autocmd("FileType", {

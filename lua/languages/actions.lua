@@ -1,6 +1,9 @@
 -- 语言相关的编辑操作。沿用原生 grn 和 gra，Space l 下集中放置常用快捷键。
 local map = require "lib.map"
 
+map("n", "<leader>lc", "<Cmd>lsp restart<CR>", "Restart LSP clients for this buffer")
+map("n", "<leader>li", "<Cmd>checkhealth vim.lsp<CR>", "Show LSP status")
+
 -- 按项目配置手动格式化当前文件。
 map("n", "<leader>lf", "<Cmd>Format<CR>", "Format buffer")
 

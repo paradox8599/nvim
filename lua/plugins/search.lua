@@ -42,16 +42,41 @@ map(
   "Find files"
 )
 
--- 包含隐藏文件和被忽略的文件，仍排除 .git 目录。
-map(
-  "n",
-  "<leader>fF",
-  function() pick("files", { hidden = true, ignored = true }) end,
-  "Find all files"
-)
+-- 固定来源的搜索共用前缀和说明。Picker 会写入选项，每次打开时传入独立副本。
+local function find(key, source, desc, opts)
+  map(
+    "n",
+    "<leader>f" .. key,
+    function() pick(source, opts and vim.deepcopy(opts)) end,
+    "Find " .. desc
+  )
+end
 
--- 用 ripgrep 实时搜索文件内容，默认跳过隐藏和被忽略的文件。
-map("n", "<leader>fw", function() pick "grep" end, "Find text")
+-- 大写 F / W 同时包含隐藏和被忽略的文件，仍排除 .git 目录。
+local include_ignored = { hidden = true, ignored = true }
+find("F", "files", "all files", include_ignored)
+find("w", "grep", "text")
+find("W", "grep", "text including hidden and ignored files", include_ignored)
+find("l", "lines", "lines in buffer")
+find("c", "grep_word", "word under cursor")
+find("b", "buffers", "buffers")
+find("n", "notifications", "notification history")
+find("r", "registers", "registers")
+find("C", "commands", "commands")
+find("h", "help", "help tags")
+find(";", "pickers", "all pickers")
+find("d", "diagnostics_buffer", "buffer diagnostics")
+find("D", "diagnostics", "diagnostics in working directory")
+
+-- 按当前窗口工作目录的边界过滤，兼容根目录，不匹配其他路径中间的同名目录。
+find("o", "recent", "recent files in working directory", {
+  title = "Recent files in working directory",
+  filter = {
+    filter = function(item, ctx) return vim.fs.relpath(ctx.cwd, item.file) ~= nil end,
+  },
+})
+find("O", "recent", "recent files everywhere")
+
 -- 搜索当前工作目录的 TODO、FIXME 等标记；从首页也能直接打开。
 map("n", "<leader>ft", function()
   if vim.fn.executable "rg" == 0 then
@@ -60,14 +85,7 @@ map("n", "<leader>ft", function()
   require "plugins.todo"
   pick "todo_comments"
 end, "Find TODO comments")
--- 搜索光标下的完整单词，按字面匹配。
-map("n", "<leader>fc", function() pick "grep_word" end, "Find word under cursor")
--- 在已打开的缓冲区中筛选。
-map("n", "<leader>fb", function() pick "buffers" end, "Find buffers")
--- 回看通知和完整的错误信息，不记录进度动画的中间帧。
-map("n", "<leader>fn", function() pick "notifications" end, "Find notification history")
--- 查找最近打开过的文件，包括上次退出前编辑过的文件。
-map("n", "<leader>fo", function() pick "recent" end, "Find recent files")
+
 -- Markdown 搜索标题，其他文件搜索 LSP 符号；保留原生 gO 列表。
 map("n", "<leader>fs", function()
   if vim.bo.filetype == "markdown" then return document_headings() end
@@ -85,10 +103,6 @@ map("n", "<leader>fS", function()
     end
   end)
 end, "Find workspace symbols or Markdown headings")
--- 在当前文件的诊断中筛选并跳转。
-map("n", "<leader>fd", function() pick "diagnostics_buffer" end, "Find buffer diagnostics")
--- 大写 D 搜索当前工作目录内已有的诊断，不触发额外的项目扫描。
-map("n", "<leader>fD", function() pick "diagnostics" end, "Find diagnostics in working directory")
 
 -- 按需读取所有模式的映射，沿用 which-key 的说明。回车只关闭列表，避免在错误模式执行按键。
 map("n", "<leader>fk", function()

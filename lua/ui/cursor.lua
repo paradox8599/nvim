@@ -10,4 +10,8 @@ require("smear_cursor").setup {
   -- 输入文字和使用命令行时保持光标即时移动。
   smear_insert_mode = false,
   smear_to_cmd = false,
+  -- 保留真实光标，拖尾避开落点并保持在 UI2 命令行（200）下方。
+  never_draw_over_target = true,
+  hide_target_hack = true,
+  windows_zindex = 150,
 }

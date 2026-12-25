@@ -110,15 +110,6 @@ bind(
   "Word count and reading time"
 )
 
--- 在当前窗口切换英文拼写检查，忽略中日韩文字和代码块。
-bind("n", "<leader>ms", function()
-  vim.bo.spelllang = "en,cjk"
-  local win = vim.wo[0][0]
-  win.spell = not win.spell
-  vim.notify("English spell check: " .. (win.spell and "on" or "off"))
-end, "Toggle English spell check")
-vim.b.undo_ftplugin = vim.b.undo_ftplugin .. "\nsetlocal spell< spelllang<"
-
 -- ih/ah 选择章节，ic/ac 选择代码块。i 只选内容，a 包含标题或围栏。
 for key, desc in pairs {
   ih = "Section body",
