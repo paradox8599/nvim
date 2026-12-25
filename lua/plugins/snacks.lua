@@ -1,10 +1,5 @@
 -- 各功能共用的 Snacks 入口。首次 require 时加载。
 
--- 限定在 2.x，仅由调用方启用需要的组件。
-vim.pack.add {
-  { src = "https://github.com/folke/snacks.nvim", version = vim.version.range "2.x" },
-}
-
 local snacks = require "snacks"
 
 -- 状态栏上方从下往上排列，按文字宽度收缩。长消息只露出第一行。

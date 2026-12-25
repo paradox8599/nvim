@@ -2,7 +2,7 @@
 local health = vim.health
 local fn = vim.fn
 
--- 即使首次启动在 vim.pack 处中断，仍可用 -u NONE 运行这项检查。
+-- 即使首次启动在安装插件时中断，仍可用 -u NONE 运行这项检查。
 local function startup()
   health.start "Neovim and plugins"
   health.info("Config: " .. fn.stdpath "config")
@@ -19,8 +19,8 @@ local function startup()
   else
     health.ok("Git: " .. git)
   end
-  if fn.filereadable(vim.fs.joinpath(fn.stdpath "config", "nvim-pack-lock.json")) == 0 then
-    health.warn("Missing nvim-pack-lock.json", "Restore the lockfile from the native branch.")
+  if fn.filereadable(vim.fs.joinpath(fn.stdpath "config", "lazy-lock.json")) == 0 then
+    health.warn("Missing lazy-lock.json", "Restore the lockfile from the native branch.")
   end
 end
 

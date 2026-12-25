@@ -1,8 +1,5 @@
 -- Dial 的增减和切换规则。首次使用时由 require 加载，后续按键复用同一份配置。
 
--- 将插件加入运行路径并加载操作命令。
-vim.pack.add { "https://github.com/monaqa/dial.nvim" }
-
 local augend = require "dial.augend"
 local rules = require("dial.config").augends
 

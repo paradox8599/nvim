@@ -1,8 +1,4 @@
 -- 插入模式自动配对。沿用原来的括号平衡、对称空格、成对删除和跨引号跳转。
-vim.pack.add {
-  -- 上游按分支发布，锁文件记录 v0.6 的具体版本。
-  { src = "https://github.com/altermo/ultimate-autopair.nvim", version = "v0.6" },
-}
 
 local autopairs = require "ultimate-autopair"
 local large = require "lib.large"

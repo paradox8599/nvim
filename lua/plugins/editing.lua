@@ -1,14 +1,6 @@
--- 文本编辑插件和快捷键。具体版本由 vim.pack 的锁文件记录。
+-- 文本编辑插件和快捷键。
 
 local map = require "lib.map"
-
-vim.pack.add {
-  -- ys 添加、cs 替换、ds 删除成对符号；选中后按 S 包裹选区，按 R 仍可整行替换。
-  {
-    src = "https://github.com/kylechui/nvim-surround",
-    version = vim.version.range "4.x",
-  },
-}
 
 -- 首次在普通缓冲区进入插入模式时加载自动配对，跳过搜索框等特殊窗口。
 vim.api.nvim_create_autocmd("InsertEnter", {
@@ -25,7 +17,6 @@ vim.api.nvim_create_autocmd("FileType", {
   pattern = tag_types,
   callback = function(event)
     if vim.bo[event.buf].buftype ~= "" then return end
-    vim.pack.add { "https://github.com/windwp/nvim-ts-autotag" }
     -- 插件加载后还会监听其他文件，显式限定范围，避免影响 Markdown 的 > 引用。
     local enabled = {}
     for _, ft in ipairs(tag_types) do
@@ -53,7 +44,6 @@ map("n", "<C-x>", function() dial "decrement" end, "Decrement or cycle backward"
 local treesj
 map("n", "<leader>j", function()
   if not treesj then
-    vim.pack.add { "https://github.com/Wansmer/treesj" }
     treesj = require "treesj"
     treesj.setup {
       -- 只绑定 Space j，保留 Space m 和 Space s 给 Markdown 和搜索替换。

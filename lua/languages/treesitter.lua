@@ -1,8 +1,4 @@
 -- nvim-treesitter 提供文件类型映射、解析器和查询规则，高亮交给 Neovim。
-vim.pack.add {
-  -- main 分支支持 Neovim 0.13；启动时注册文件类型，缺少解析器时才加载安装器。
-  { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" },
-}
 
 local api = vim.api
 local ts = vim.treesitter

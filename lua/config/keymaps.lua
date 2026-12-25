@@ -1,11 +1,5 @@
--- 通用快捷键。Neovim 定义映射时就会展开前缀，因此先设置两个 Leader。
-
+-- 通用快捷键。
 local map = require "lib.map"
-
--- 通用快捷键以空格开头。
-vim.g.mapleader = " "
--- 缓冲区或文件类型专用的快捷键以逗号开头。
-vim.g.maplocalleader = ","
 
 -- 普通模式下用 Esc 清除搜索高亮和多光标、刷新差异并重绘屏幕。
 -- 直接复制原生 Ctrl-L 映射，避免之后按 Esc 触发 Herdr 的向右切窗。

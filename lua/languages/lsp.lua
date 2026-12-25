@@ -13,9 +13,13 @@ vim.lsp.config("lua_ls", {
   before_init = function(_, config)
     if config.root_dir ~= vim.fn.stdpath "config" then return end
     -- 读取侧栏和格式化器的类型定义，无需先启动这两个插件。
-    local library =
-      vim.fn.globpath(vim.o.packpath, "pack/*/opt/{neo-tree.nvim,conform.nvim}/lua", false, true)
-    table.insert(library, vim.env.VIMRUNTIME .. "/lua")
+    local root = require("lazy.core.config").options.root
+    local library = {
+      vim.env.VIMRUNTIME .. "/lua",
+      root .. "/neo-tree.nvim/lua",
+      root .. "/conform.nvim/lua",
+      root .. "/lazy.nvim/lua",
+    }
     config.settings = vim.tbl_deep_extend("force", config.settings, {
       Lua = {
         runtime = { version = "LuaJIT", path = { "lua/?.lua", "lua/?/init.lua" } },
@@ -28,7 +32,6 @@ vim.lsp.config("lua_ls", {
 -- 仅在对应语言服务启动时加载规范目录，按文件名和路径匹配配置文件。
 local function load_schemas(language)
   return function(_, config)
-    vim.pack.add { "https://github.com/b0o/SchemaStore.nvim" }
     local schemas = require("schemastore")[language].schemas()
     config.settings = vim.tbl_deep_extend("force", config.settings, {
       [language] = { schemas = schemas },

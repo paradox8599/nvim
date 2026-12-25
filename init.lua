@@ -3,6 +3,11 @@
 -- 设置窗口、显示、搜索、缩进和文件读写行为。
 require "config.options"
 
+-- 在插件注册按键前设置前缀，并在加载插件代码前同步锁定版本。
+vim.g.mapleader = " "
+vim.g.maplocalleader = ","
+if not require "config.lazy" then return end
+
 -- 加载编辑器配色。
 require "ui.colors"
 
@@ -24,7 +29,7 @@ require "ui.statusline"
 -- 顶部常驻文件栏，按缓冲区切换顺序排列。
 require "ui.tabline"
 
--- 先定义快捷键前缀，并在 Ctrl-L 被重新映射前保存它的原生行为。
+-- 在 Ctrl-L 被重新映射前保存它的原生行为。
 require "config.keymaps"
 
 -- 切换和关闭缓冲区，保留当前分屏布局。
@@ -36,8 +41,9 @@ require "config.disk"
 -- 让 Ctrl-h/j/k/l 在 Neovim 分屏和 Herdr 面板之间移动。
 require "integrations.herdr"
 
--- 用内置 vim.pack 管理编辑插件。
+-- 编辑插件和快捷键。
 require "plugins.editing"
+require "config.indent"
 
 -- 根据当前文件和项目配置选择语言服务、检查器和手动格式化工具。
 require "languages"

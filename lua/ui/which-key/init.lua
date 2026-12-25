@@ -1,7 +1,4 @@
 -- 组合键提示。自定义按键和说明只在各功能模块用 map 定义。
-vim.pack.add {
-  { src = "https://github.com/folke/which-key.nvim", version = vim.version.range "3.x" },
-}
 
 -- preset 让映射本身的说明优先，分组随当前窗口可用的按键显示。
 local spec = {

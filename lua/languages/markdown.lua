@@ -3,13 +3,6 @@ local api = vim.api
 local map = require "lib.map"
 local ns = api.nvim_create_namespace "markdown-source"
 
--- 先配置再加载插件入口，确保第一个文件也使用相同的渲染规则。
-vim.pack.add({
-  {
-    src = "https://github.com/MeanderingProgrammer/render-markdown.nvim",
-    version = vim.version.range "8.x",
-  },
-}, { load = false })
 local render = require "render-markdown"
 
 -- 优先展开最近的容器，让列表符号和引用前缀也能编辑；普通正文只展开段落。
@@ -126,4 +119,5 @@ render.setup {
   latex = { enabled = false },
 }
 
-vim.cmd.packadd "render-markdown.nvim"
+-- 首次挂载即使用上面的编辑模式和按键，避免先按默认配置初始化当前文档。
+vim.cmd.runtime "plugin/render-markdown.lua"

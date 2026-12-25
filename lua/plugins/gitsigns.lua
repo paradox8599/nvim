@@ -42,9 +42,6 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost" }, {
     if not vim.fs.root(event.buf, ".git") then return end
 
     -- 跳过插件的默认初始化，让首次打开的文件也能收到 on_attach 回调。
-    vim.pack.add({
-      { src = "https://github.com/lewis6991/gitsigns.nvim", version = vim.version.range "2.x" },
-    }, { load = false })
     require("gitsigns").setup {
       -- 用内置差异计算，避免外部 diff 在文件末尾新增空行时错位。
       diff_opts = { internal = true },

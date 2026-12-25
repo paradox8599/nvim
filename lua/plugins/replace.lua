@@ -37,19 +37,13 @@ local function substitute(text, word)
 end
 
 -- Git 项目从仓库根目录搜索，仓库外从文件目录开始。范围显示在 Paths 中，可以继续缩小。
-local grug
 local function project(text, word)
   if vim.fn.executable "rg" == 0 then
     return vim.notify("Project replace requires ripgrep", vim.log.levels.WARN)
   end
   local dir = vim.fn.expand "%:p:h"
   local root = vim.fs.root(dir, ".git") or dir
-  if not grug then
-    vim.pack.add {
-      { src = "https://github.com/MagicDuck/grug-far.nvim", version = vim.version.range "1.x" },
-    }
-    grug = require "grug-far"
-  end
+  local grug = require "grug-far"
   local flags
   if word then
     flags = "-F -w"

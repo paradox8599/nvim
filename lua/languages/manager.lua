@@ -1,9 +1,4 @@
 -- Mason 只安装当前文件选中的工具。语言服务由 Neovim 按各自的项目根目录复用。
-vim.pack.add({
-  { src = "https://github.com/mason-org/mason.nvim", version = vim.version.range "2.x" },
-  { src = "https://github.com/mason-org/mason-lspconfig.nvim", version = vim.version.range "2.x" },
-  { src = "https://github.com/neovim/nvim-lspconfig", version = vim.version.range "2.x" },
-}, { load = false })
 
 -- 只把本配置安装的工具加入当前 Neovim 的 PATH。
 require("mason").setup()

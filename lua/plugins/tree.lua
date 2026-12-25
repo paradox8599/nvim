@@ -178,11 +178,6 @@ local file_icons = {
 local command
 local function tree(toggle)
   if not command then
-    vim.pack.add {
-      "https://github.com/nvim-lua/plenary.nvim",
-      "https://github.com/MunifTanjim/nui.nvim",
-      { src = "https://github.com/nvim-neo-tree/neo-tree.nvim", version = vim.version.range "3.x" },
-    }
     local rename = require "languages.file_rename"
     require("neo-tree").setup {
       -- 关闭最后一个编辑窗口时一并关闭侧栏。

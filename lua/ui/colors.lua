@@ -1,6 +1,19 @@
 -- 固定使用官方 Catppuccin Mocha，显式指定深色背景以关闭终端明暗自动检测。
 vim.o.background = "dark"
 
--- 用独立的插件名安装，按款式加载，避免与 Neovim 内置的 catppuccin 混淆。
-vim.pack.add { { src = "https://github.com/catppuccin/nvim", name = "catppuccin" } }
+-- 自动探测也会调用 vim.pack.get，可能把旧插件目录重新写成锁文件。
+require("catppuccin").setup {
+  auto_integrations = false,
+  integrations = {
+    gitsigns = true,
+    grug_far = true,
+    mason = true,
+    mini = { enabled = true },
+    neotree = true,
+    nvim_surround = true,
+    render_markdown = true,
+    snacks = true,
+    which_key = true,
+  },
+}
 vim.cmd.colorscheme "catppuccin-mocha"

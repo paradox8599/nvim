@@ -1,6 +1,6 @@
 # Neovim · native
 
-以 Neovim 0.13 为基础的个人配置，日常用于 Markdown 和代码编辑。插件由内置 `vim.pack` 管理；补全、诊断、语言服务和撤销树都用 Neovim 自带的功能。`native` 分支可以与 `main` 上的 AstroNvim 并行使用。
+以 Neovim 0.13 为基础的个人配置，日常用于 Markdown 和代码编辑。插件由 lazy.nvim 管理；补全、诊断、语言服务和撤销树都用 Neovim 自带的功能。`native` 分支可以与 `main` 上的 AstroNvim 并行使用。
 
 ## 第一次启动
 
@@ -35,9 +35,17 @@ nn
 
 ### 确认环境
 
-1. 首次启动确认安装插件。`vim.pack` 根据 [锁文件](nvim-pack-lock.json) 一次下载缺少的插件，许多功能仍会等到首次使用才加载。
+1. 首次启动自动安装 [锁文件](lazy-lock.json) 指定的 lazy.nvim 和插件。安装中断时，重新启动会重试。用 `:Lazy` 查看进度和失败原因。
 2. 执行 `:checkhealth config`，按实际需要补齐工具。若启动卡在插件安装前，先从终端运行 `nn -u NONE "+checkhealth config"`，跳过 `init.lua`。不要加 `--clean`，它会跳过配置目录。
 3. 用 `:echo stdpath('config')` 确认配置目录。在该目录运行 `nn README.md` 打开本文，试试 `Space fs` 查标题、`Space fk` 查映射、`Space fn` 回看通知。
+
+## 插件版本
+
+启动时按 `lazy-lock.json` 对齐本机插件。拉取配置或回滚后重启即可，版本一致时不检查远程更新。启动同步不会改写仓库里的锁文件。插件放在 `stdpath('data')/lazy-native`，与旧 AstroNvim 的 `lazy` 目录分开。
+
+- **查看与更新**：在 `:Lazy` 中按 `C` 检查更新，光标放在插件上按 `u` 更新单个，`U` 更新全部。验证后将锁文件随配置一起提交。
+- **新增插件**：在 [插件声明](lua/config/plugins.lua) 中添加来源，重启后执行 `:Lazy install`，生成锁定版本，再重启。移除声明后可用 `:Lazy clean` 清理。
+- **同步其他机器**：拉取配置后重新启动。不要用 `:Lazy sync` 代替，它还会更新插件。Mason 工具和 Tree-sitter 解析器独立管理。
 
 ## 外部依赖
 
