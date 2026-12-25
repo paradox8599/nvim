@@ -1,8 +1,10 @@
 -- 语言工具入口。空启动不扫描工具目录，首次编辑文件或使用安装命令时再加载。
 local presets = require "languages.presets"
 
--- 普通 .log 使用内置日志高亮，优先保留系统日志等专用文件类型。
 vim.filetype.add {
+  -- 沿用 .dockerignore 的高亮，避免把 Dockerfile.dockerignore 误识别为 Dockerfile。
+  extension = { dockerignore = "gitignore" },
+  -- 普通 .log 使用内置日志高亮，优先保留系统日志等专用文件类型。
   pattern = { [".*%.[lL][oO][gG]"] = { "log", { priority = -math.huge } } },
 }
 
