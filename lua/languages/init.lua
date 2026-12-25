@@ -2,8 +2,12 @@
 local presets = require "languages.presets"
 
 vim.filetype.add {
-  -- 沿用 .dockerignore 的高亮，避免把 Dockerfile.dockerignore 误识别为 Dockerfile。
-  extension = { dockerignore = "gitignore" },
+  extension = {
+    -- 与项目搜索一致，打开和补全链接时也识别大写 .MD。
+    MD = "markdown",
+    -- 沿用 .dockerignore 的高亮，避免把 Dockerfile.dockerignore 误识别为 Dockerfile。
+    dockerignore = "gitignore",
+  },
   pattern = {
     -- 普通 .log 使用内置日志高亮，优先保留系统日志等专用文件类型。
     [".*%.[lL][oO][gG]"] = { "log", { priority = -math.huge } },

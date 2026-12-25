@@ -2,11 +2,6 @@
 local api, fs = vim.api, vim.fs
 local link = require "languages.markdown_link"
 
--- 保留可读的中文，空格、括号和 # 等按路径段编码。
-local function encode(name)
-  return (name:gsub("[^%w%._~%-%128-\255]", function(c) return ("%%%02X"):format(c:byte()) end))
-end
-
 -- 每次只列一层，图片仍允许进入子目录。用名称展示候选，插入编码后的路径。
 local function paths(dir, image)
   local items = {}
@@ -14,7 +9,7 @@ local function paths(dir, image)
     local folder = kind == "directory"
     if name ~= ".git" and (folder or not image or link.is_image(name)) then
       local suffix = folder and "/" or ""
-      table.insert(items, { word = encode(name) .. suffix, abbr = name .. suffix })
+      table.insert(items, { word = link.encode_name(name) .. suffix, abbr = name .. suffix })
     end
   end
   return items

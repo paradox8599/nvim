@@ -75,9 +75,15 @@ function M.install(name, on_done)
 end
 
 local servers = require "languages.servers"
+local node = require "languages.node"
 
--- 安装前也检查项目本地的 Node 工具。具体启动路径由 Conform 和 nvim-lspconfig 选择。
-local function available(buf, name, cmd, root, spec)
+-- 安装前按实际启动路径检查工具。格式化器只查命令，避免再次读取项目配置。
+local function available(buf, name, cmd, root, spec, formatter)
+  if formatter and (name == "prettier" or name == "biome") then
+    local path = node.command(buf, name)
+    return vim.fn.executable(path) == 1
+  end
+  if name == "tsc" then return node.typescript(root) ~= nil end
   -- Astro 依赖 TS 的 JavaScript API。只有 TS 7 时需要 Mason 包附带的兼容 SDK。
   if name == "astro" and not registry.is_installed(spec.package) then
     local sdk = require("lspconfig.util").get_typescript_server_path(root)
@@ -86,18 +92,8 @@ local function available(buf, name, cmd, root, spec)
   if vim.fn.executable(cmd) == 1 then return true end
   -- 这些服务只从语言服务的工作区根目录启动本地命令。
   if spec.project_bin then
-    root = root
-      or vim.fs.root(buf, vim.lsp.config[name].root_markers or ".git")
-      or vim.fs.dirname(vim.api.nvim_buf_get_name(buf))
+    root = root or node.root(buf, vim.lsp.config[name].root_markers)
     return vim.fn.executable(vim.fs.joinpath(root, "node_modules", ".bin", cmd)) == 1
-  end
-  if not vim.tbl_contains({ "prettier", "biome", "tsc", "oxlint", "eslint" }, name) then
-    return false
-  end
-  for dir in vim.fs.parents(vim.api.nvim_buf_get_name(buf)) do
-    if vim.fn.executable(vim.fs.joinpath(dir, "node_modules", ".bin", cmd)) == 1 then
-      return true
-    end
   end
   return false
 end
@@ -112,7 +108,7 @@ local function ensure(buf, name, root, formatter)
     return
   end
   local package = spec.package or (name == "ruff_format" and "ruff" or name)
-  if not available(buf, name, spec.cmd or package, root, spec) then
+  if not available(buf, name, spec.cmd or package, root, spec, formatter) then
     if spec.system then
       vim.notify_once("nixd not found · Add nixd to your Nix environment", vim.log.levels.INFO)
       return
@@ -120,20 +116,13 @@ local function ensure(buf, name, root, formatter)
     return M.install(package)
   end
   if formatter or not servers[name] or vim.lsp.is_enabled(name) then return end
-  -- 旧版 tsc 只有编译器。先让上游预设检查是否有支持 --lsp 的版本。
-  if name == "tsc" then
-    local found = false
-    local detect = (vim.lsp.config.tsc or {}).root_dir
-    if type(detect) == "function" then detect(buf, function() found = true end) end
-    if not found then return M.install(package) end
-  end
   vim.lsp.enable(name)
 end
 
 -- 只有语言服务需要启用；ShellCheck 和外部格式化器只需在 PATH 中可用。
 function M.ensure(buf, tools)
   ensure(buf, tools.format, nil, true)
-  ensure(buf, tools.lint)
+  ensure(buf, tools.lint, tools.lint_root)
   for name, root in pairs(tools.extra or {}) do
     ensure(buf, name, root)
   end

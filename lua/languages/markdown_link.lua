@@ -6,6 +6,14 @@ local M = {}
 -- 图片预览、跳转和批量重命名共用 Markdown 的转义规则。
 function M.unescape(raw) return (raw:gsub("^<(.*)>$", "%1"):gsub("\\(%p)", "%1")) end
 
+-- 补全和图片改名共用路径段编码。保留中文，转义可能截断 Markdown 链接的括号等标点。
+function M.encode_name(name)
+  return (name:gsub("[^%w%._~%-%128-\255]", function(c) return ("%%%02X"):format(c:byte()) end))
+end
+
+-- 本地文件没有查询参数。先拆分再解码，保留文件名中的 %3F 和 %23。
+local function local_target(url) return url:match "^[^?#]*", url:match "#(.*)$" end
+
 -- 只查正文的行内语法树，排除行内代码和围栏中的 Markdown 示例。
 local function destination(kind)
   local row, col = unpack(api.nvim_win_get_cursor(0))
@@ -30,9 +38,9 @@ local function destination(kind)
   end
 end
 
--- 本地路径相对当前文档解析。先拆分锚点，再解码文件名中的 %23 等字符。
+-- 本地路径相对当前文档解析。
 local function follow(url)
-  local path, fragment = url:match "^([^#]*)#?(.*)$"
+  local path, fragment = local_target(url)
   local current = api.nvim_get_current_buf()
   if path ~= "" then
     path = vim.fs.abspath(vim.uri.decode(path), { cwd = vim.fn.expand "%:p:h" })
@@ -46,7 +54,7 @@ local function follow(url)
       vim.cmd.buffer(buf)
     end
   end
-  if fragment == "" then return end
+  if not fragment or fragment == "" then return end
 
   -- 支持源码行号 #L42 和文档标题。跨文件时只记录一次跳转，Ctrl-o 直接返回原链接。
   fragment = vim.uri.decode(fragment)
@@ -85,14 +93,14 @@ function M.references(doc, visit)
     for _, node in query:iter_captures(tree:root(), doc.text) do
       local raw = ts.get_node_text(node, doc.text)
       local url = M.unescape(raw)
-      local src = url:match "^[^?#]*"
       if not url:match "^%a[%w+.-]*:" and not url:match "^//" then
+        local src, fragment = local_target(url)
         local path = doc.path
         if src ~= "" then
           path = vim.fs.abspath(vim.uri.decode(src), { cwd = vim.fs.dirname(doc.path) })
           path = vim.fs.normalize(path, { expand_env = false })
         end
-        visit(path, node, raw, url:match "#(.*)$")
+        visit(path, node, raw, fragment)
       end
     end
   end)
@@ -146,7 +154,8 @@ function M.image_path()
     vim.notify "Place the cursor on a local Markdown image"
     return
   end
-  local path = vim.fs.abspath(vim.uri.decode(src:match "^[^#?]*"), { cwd = vim.fn.expand "%:p:h" })
+  local file = local_target(src)
+  local path = vim.fs.abspath(vim.uri.decode(file), { cwd = vim.fn.expand "%:p:h" })
   if not M.is_image(path) then
     vim.notify("Unsupported image format: " .. path, vim.log.levels.WARN)
     return

@@ -36,9 +36,9 @@ return {
   -- Web 服务。vtsls 只为 Vue 的脚本提供 TypeScript 插件支持。
   tsc = { external_format = true },
   denols = { package = "deno" },
-  biome = {},
-  eslint = { package = "eslint-lsp", cmd = "vscode-eslint-language-server" },
-  oxlint = {},
+  biome = { project_bin = true },
+  eslint = { package = "eslint-lsp", cmd = "vscode-eslint-language-server", project_bin = true },
+  oxlint = { project_bin = true },
   html = { package = "html-lsp", cmd = "vscode-html-language-server", project_bin = true },
   cssls = { package = "css-lsp", cmd = "vscode-css-language-server", project_bin = true },
   tailwindcss = { package = "tailwindcss-language-server", project_bin = true },

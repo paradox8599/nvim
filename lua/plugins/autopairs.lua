@@ -5,10 +5,13 @@ vim.pack.add {
 }
 
 local autopairs = require "ultimate-autopair"
+local large = require "lib.large"
 autopairs.init {
   autopairs.extend_default {
     -- 命令行和搜索保持原生输入。
     cmap = false,
+    -- Markdown 的链接和任务框通常在同一行，避免逐个检查其他行的括号。
+    multiline = function() return vim.bo.filetype ~= "markdown" end,
     extensions = {
       -- 跳过特殊缓冲区和 Tree-sitter 能识别的注释。
       cond = {
@@ -32,6 +35,8 @@ autopairs.init {
       p = 20,
       check = function(input)
         if input.key == "\r" and vim.fn.pumvisible() == 1 then return vim.keycode "<C-e><CR>" end
+        -- 比默认配对规则先执行。大文件直接输入原键，避免插件重新解析整份语法树。
+        if large(0) then return input.key end
       end,
     },
     -- 仅在行尾续写，行中回车保留普通的拆行行为。

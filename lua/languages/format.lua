@@ -1,6 +1,14 @@
 -- 按需加载 Conform。项目检测和 :Format 共用它的格式化器定义。
 vim.pack.add({ "https://github.com/stevearc/conform.nvim" }, { load = false })
 local conform = require "conform"
+local node = require "languages.node"
+
+-- 只替换可执行文件的查找方式，保留 Conform 的参数和项目配置识别。
+for _, name in ipairs { "prettier", "biome" } do
+  conform.formatters[name] = {
+    command = function(_, ctx) return (node.command(ctx.buf, name)) end,
+  }
+end
 
 -- 通过标准输入格式化，不在项目内创建缓存。项目配置优先，不覆盖它的排版规则。
 conform.formatters.rumdl = function(buf)

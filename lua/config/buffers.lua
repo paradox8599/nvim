@@ -42,6 +42,12 @@ map("n", "<C-i>", "<C-i>", "Jump forward")
 -- 先确认未保存的修改，取消或写入失败时不切换任何窗口。
 local function close_buffer()
   local buf = vim.api.nvim_get_current_buf()
+  -- 锁定窗口不能换文件。在确认保存或改动分屏前先检查所有窗口。
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    if vim.wo[win].winfixbuf then
+      return vim.notify("Buffer is locked in a window (winfixbuf)", vim.log.levels.WARN)
+    end
+  end
   local discard = false
   if vim.bo[buf].modified then
     local name = vim.fn.expand "%:t"
@@ -51,7 +57,8 @@ local function close_buffer()
       if vim.api.nvim_buf_get_name(buf) == "" then
         local path = vim.fn.input("Save as: ", "", "file")
         if path == "" then return end
-        vim.cmd.saveas { args = { path } }
+        -- 展开家目录，但把 #、% 等字符按文件名原样保存。
+        vim.cmd.saveas { args = { vim.fs.abspath(path) }, magic = { file = false } }
       else
         vim.cmd.write()
       end
@@ -62,6 +69,9 @@ local function close_buffer()
       return
     end
   end
+
+  -- 取消或保存失败时保留对比；确认关闭后先移除配对的磁盘快照。
+  require("config.disk").close_for(buf)
 
   -- 每个窗口优先返回自己的上一个文件，否则选最近使用的缓冲区。
   local fallback

@@ -1,6 +1,7 @@
 -- 按文件限制语言服务器，沿用 nvim-lspconfig 的启动参数和工作区识别。
 
 local servers = require "languages.servers"
+local node = require "languages.node"
 
 -- 向服务声明支持文件改名前的引用更新请求和改名后的通知，移动文件也使用同一协议。
 vim.lsp.config("*", {
@@ -45,6 +46,14 @@ vim.lsp.config("jsonls", {
 vim.lsp.config("yamlls", {
   settings = { yaml = { schemaStore = { enable = false, url = "" } } },
   before_init = load_schemas "yaml",
+})
+
+-- 使用安装检查选中的 TypeScript 7 命令，保留上游的语言服务设置。
+vim.lsp.config("tsc", {
+  cmd = function(dispatchers, config)
+    local cmd = assert(node.typescript(config.root_dir), "TypeScript 7+ required")
+    return vim.lsp.rpc.start({ cmd, "--lsp", "--stdio" }, dispatchers)
+  end,
 })
 
 -- 只让 vtsls 处理 Vue 组件中的脚本，普通 JS / TS 继续使用 tsc。
@@ -94,7 +103,10 @@ local function restrict(name, spec)
       if name == "vtsls" and vim.fn.executable "vue-language-server" == 0 then return end
       if spec.requires and vim.fn.executable(spec.requires) == 0 then return end
       if extra then return on_dir(extra) end
+      if tools.lint == name and tools.lint_root then return on_dir(tools.lint_root) end
+      if name == "tsc" and not node.typescript(tools.root) then return end
       if tools.server == name and tools.root then return on_dir(tools.root) end
+      if spec.project_bin then return on_dir(node.root(buf, config.root_markers)) end
       -- 保留上游的项目识别、版本检查和工作区复用逻辑。
       if type(config.root_dir) == "function" then return config.root_dir(buf, on_dir) end
       on_dir(

@@ -6,12 +6,7 @@ vim.pack.add {
 
 local api = vim.api
 local ts = vim.treesitter
-
--- 用缓冲区已有的行数和字节偏移判断大小，不重新读文件。
-local function large(buf)
-  local lines = api.nvim_buf_line_count(buf)
-  return lines >= 10000 or api.nvim_buf_get_offset(buf, lines) >= 256 * 1024
-end
+local large = require "lib.large"
 
 -- 只处理普通文件。Lua、Markdown 等可能已由内置 ftplugin 启动高亮。
 local function language(buf)

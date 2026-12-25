@@ -74,12 +74,16 @@ end
 -- 只替换文件名，保留链接原来的相对目录、尖括号、查询参数、锚点和标题。
 local function rename(old, new)
   local changes = {}
-  local name = vim.uri.encode(fs.basename(new), "rfc3986")
+  local name = link.encode_name(fs.basename(new))
   project.scan("]", function(doc)
     local edits = {}
     link.references(doc, function(path, node, raw)
       if path ~= old then return end
-      local target, tail = raw:match "^([^?#>]*)(.*)$"
+      -- 只剥离末尾的尖括号，路径中可能有转义的 >。
+      local target, tail = raw:match "^([^?#]*)(.*)$"
+      if target:sub(1, 1) == "<" and tail == "" then
+        target, tail = target:sub(1, -2), ">"
+      end
       local prefix = target:match "^.*/" or target:match "^<" or ""
       local row, col, last, stop = node:range()
       table.insert(edits, {

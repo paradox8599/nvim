@@ -14,8 +14,10 @@ local function read_disk(copy, path)
   bo.bufhidden = "wipe"
   bo.modifiable = false
   bo.readonly = true
-  -- q 仅关闭快照。原生 diffopt 的 closeoff 会让编辑窗口退出对比。
-  map("n", "q", "<Cmd>close<CR>", "Close disk comparison", copy)
+  -- 在快照侧只退出对比。原生 diffopt 的 closeoff 会让编辑窗口退出对比。
+  for _, key in ipairs { "q", "<leader>c" } do
+    map("n", key, "<Cmd>close<CR>", "Close disk comparison", copy)
+  end
 end
 
 -- 左侧磁盘快照，右侧保留未保存的编辑。再次查看时刷新快照，不叠加分屏。
@@ -100,3 +102,12 @@ api.nvim_create_autocmd("FileChangedShell", {
     if choice == 3 then vim.schedule(function() compare(event.buf) end) end
   end,
 })
+
+-- 同一份编辑可能在多个标签页对比，只关闭它自己的快照。
+local function close_for(buf)
+  for _, win in ipairs(api.nvim_list_wins()) do
+    if vim.b[api.nvim_win_get_buf(win)].disk_source == buf then api.nvim_win_close(win, false) end
+  end
+end
+
+return { close_for = close_for }

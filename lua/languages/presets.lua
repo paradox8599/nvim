@@ -91,6 +91,13 @@ function M.markdown(dir, buf)
   return { format = "rumdl" }
 end
 
+-- 检查器从工作区根目录的 node_modules/.bin 启动。没有本地命令时以配置所在目录为根。
+local function linter(buf, tools, name, config)
+  local spec = require("languages.servers")[name]
+  local _, root = require("languages.node").command(buf, spec.cmd or name)
+  tools.lint, tools.lint_root = name, root or vim.fs.dirname(config)
+end
+
 -- Web 格式化优先服从最近的项目配置。
 local function web(dir, buf, default)
   local prettier = prettier_root(dir, buf)
@@ -108,7 +115,7 @@ local function web(dir, buf, default)
   end
   if not ok or type(config) ~= "table" then config = {} end
   local tools = {}
-  if vim.tbl_get(config, "linter", "enabled") ~= false then tools.lint = "biome" end
+  if vim.tbl_get(config, "linter", "enabled") ~= false then linter(buf, tools, "biome", biome) end
   if vim.tbl_get(config, "formatter", "enabled") ~= false then
     tools.format = "biome"
   elseif prettier then
@@ -140,7 +147,9 @@ local function script(dir, buf, default)
       ".eslintrc.yml",
       ".eslintrc.yaml",
     })
-    if lint then tools.lint = vim.fs.basename(lint):find "oxlint" and "oxlint" or "eslint" end
+    if lint then
+      linter(buf, tools, vim.fs.basename(lint):find "oxlint" and "oxlint" or "eslint", lint)
+    end
   end
   return tools
 end
@@ -215,6 +224,8 @@ local function typescript(dir, buf)
   if root and vim.startswith(vim.fs.basename(root), "deno.") then return { server = "denols" } end
   local tools = script(dir, buf, "prettier")
   tools.server = "tsc"
+  -- 避免外层仓库的锁文件改变 TypeScript 的工作区和编译器版本。
+  tools.root = root and vim.fs.dirname(root) or vim.fs.root(dir, { ".git", "package.json" }) or dir
   return frontend(buf, tools)
 end
 for _, ft in ipairs { "javascript", "javascriptreact", "typescript", "typescriptreact" } do
