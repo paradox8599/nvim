@@ -44,6 +44,14 @@ map(
 
 -- 用 ripgrep 实时搜索文件内容，默认跳过隐藏和被忽略的文件。
 map("n", "<leader>fw", function() pick "grep" end, "Find text")
+-- 搜索当前工作目录的 TODO、FIXME 等标记；从首页也能直接打开。
+map("n", "<leader>ft", function()
+  if vim.fn.executable "rg" == 0 then
+    return vim.notify("TODO search requires ripgrep (rg)", vim.log.levels.WARN)
+  end
+  require "plugins.todo"
+  pick "todo_comments"
+end, "Find TODO comments")
 -- 搜索光标下的完整单词，按字面匹配。
 map("n", "<leader>fc", function() pick "grep_word" end, "Find word under cursor")
 -- 在已打开的缓冲区中筛选。

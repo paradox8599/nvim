@@ -57,6 +57,9 @@ require "plugins.gitsigns"
 -- 注册 Lazygit 主界面和提交历史快捷键。
 require "integrations.lazygit"
 
+-- 在浮动终端中打开文件管理器、容器管理器和系统监视器。
+require "integrations.terminal"
+
 -- 在浏览器中查看远程代码，或复制固定到当前提交的链接。
 require "integrations.gitbrowse"
 
@@ -72,6 +75,8 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "InsertEnter" }, {
     if vim.bo[event.buf].buftype ~= "" then return end
     -- 缩进引导线和当前作用域动画。
     require "ui.indent"
+    -- 高亮代码注释里的 TODO、FIXME 等标记。
+    require "plugins.todo"
     -- 远距离跳转时显示光标拖尾。
     require "ui.cursor"
     -- 行内查找时提示可跳转的字符。
