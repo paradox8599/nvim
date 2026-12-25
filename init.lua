@@ -73,6 +73,8 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "InsertEnter" }, {
     require "ui.cursor"
     -- 行内查找时提示可跳转的字符。
     require "ui.char_search"
+    -- 当前窗口有可见行超宽时显示行宽参考线。
+    require "ui.column"
     -- 界面模块会持续生效，移除这条一次性的自动命令。
     return true
   end,
