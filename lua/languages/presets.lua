@@ -166,8 +166,24 @@ for _, ft in ipairs { "javascript", "javascriptreact", "typescript", "typescript
   M[ft] = typescript
 end
 
--- 这些文件只在项目配置了 Web 工具时接入，避免单独编辑 JSON 就安装整套工具。
-for _, ft in ipairs { "json", "jsonc", "css", "graphql", "html" } do
+-- JSON 和 JSONC 共用规范补全与校验，格式化仍按项目选择 Biome 或 Prettier。
+function M.json(dir, buf)
+  local tools = web(dir, buf, false)
+  tools.server = "jsonls"
+  return tools
+end
+M.jsonc = M.json
+
+-- YAML 及其专用文件类型共用 yamlls；只有项目配置了 Prettier 才启用格式化。
+local function yaml(dir, buf)
+  return { server = "yamlls", format = prettier_root(dir, buf) and "prettier" or false }
+end
+for _, ft in ipairs { "yaml", "yaml.docker-compose", "yaml.gitlab", "yaml.helm-values" } do
+  M[ft] = yaml
+end
+
+-- 这些文件只在项目配置了 Web 工具时接入。
+for _, ft in ipairs { "css", "graphql", "html" } do
   M[ft] = web
 end
 

@@ -75,10 +75,17 @@ function M.install(name, on_done)
 end
 
 -- 服务名、命令名和 Mason 包名多数相同，只列出例外。
-local packages =
-  { eslint = "eslint-lsp", lua_ls = "lua-language-server", denols = "deno", ruff_format = "ruff" }
+local packages = {
+  eslint = "eslint-lsp",
+  lua_ls = "lua-language-server",
+  denols = "deno",
+  ruff_format = "ruff",
+  jsonls = "json-lsp",
+  yamlls = "yaml-language-server",
+}
 local commands = {
   eslint = "vscode-eslint-language-server",
+  jsonls = "vscode-json-language-server",
   basedpyright = "basedpyright-langserver",
   pyright = "pyright-langserver",
 }
@@ -86,6 +93,11 @@ local commands = {
 -- 安装前也检查项目本地的 Node 工具。具体启动路径由 Conform 和 nvim-lspconfig 选择。
 local function available(buf, name, cmd)
   if vim.fn.executable(cmd) == 1 then return true end
+  -- jsonls 和 yamlls 只从工作区根目录启动本地命令，其他层级的安装不能替代它。
+  if name == "jsonls" or name == "yamlls" then
+    local root = vim.fs.root(buf, ".git") or vim.fs.dirname(vim.api.nvim_buf_get_name(buf))
+    return vim.fn.executable(vim.fs.joinpath(root, "node_modules", ".bin", cmd)) == 1
+  end
   if not vim.tbl_contains({ "prettier", "biome", "tsc", "oxlint", "eslint" }, name) then
     return false
   end

@@ -22,6 +22,29 @@ vim.lsp.config("lua_ls", {
   end,
 })
 
+-- 仅在对应语言服务启动时加载规范目录，按文件名和路径匹配配置文件。
+local function load_schemas(language)
+  return function(_, config)
+    vim.pack.add { "https://github.com/b0o/SchemaStore.nvim" }
+    local schemas = require("schemastore")[language].schemas()
+    config.settings = vim.tbl_deep_extend("force", config.settings, {
+      [language] = { schemas = schemas },
+    })
+  end
+end
+
+-- JSON 和 JSONC 使用同一套字段补全与校验规则。
+vim.lsp.config("jsonls", {
+  settings = { json = { validate = { enable = true } } },
+  before_init = load_schemas "json",
+})
+
+-- YAML 使用同一份目录，关闭服务自带的目录下载，保留上游其他设置。
+vim.lsp.config("yamlls", {
+  settings = { yaml = { schemaStore = { enable = false, url = "" } } },
+  before_init = load_schemas "yaml",
+})
+
 -- 全局启用的语言服务在每个缓冲区单独判断，避免一个项目改变其他项目的选择。
 local function restrict(name, role)
   local config = vim.lsp.config[name]
@@ -45,7 +68,16 @@ local function restrict(name, role)
     end,
   })
 end
-for _, name in ipairs { "ty", "basedpyright", "pyright", "pyrefly", "tsc", "denols" } do
+for _, name in ipairs {
+  "ty",
+  "basedpyright",
+  "pyright",
+  "pyrefly",
+  "tsc",
+  "denols",
+  "jsonls",
+  "yamlls",
+} do
   restrict(name, "server")
 end
 for _, name in ipairs { "ruff", "biome", "eslint", "oxlint" } do
