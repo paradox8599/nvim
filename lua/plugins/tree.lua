@@ -100,6 +100,69 @@ local function jump(state, step)
   end
 end
 
+-- Git 状态徽标：字母表示改动类型，未保存编辑另用 。
+-- 若换回旧版图标，将这组值替换为：
+--   added = "", deleted = "", modified = "", renamed = "➜",
+--   untracked = "★", ignored = "◌", conflict = ""
+-- 旧版还显示 staged = "✓"、unstaged = "✗"，这里合并为每个文件一枚徽标。
+local git_symbols = {
+  added = "A",
+  deleted = "D",
+  modified = "M",
+  renamed = "R",
+  untracked = "?",
+  ignored = "I",
+  conflict = "!",
+}
+
+local git_highlights = {
+  added = "NeoTreeGitAdded",
+  deleted = "NeoTreeGitDeleted",
+  modified = "NeoTreeGitModified",
+  renamed = "NeoTreeGitRenamed",
+  untracked = "NeoTreeGitUntracked",
+  ignored = "NeoTreeGitIgnored",
+  conflict = "NeoTreeGitConflict",
+}
+
+-- 工作区改动优先于暂存区改动，再映射为字母徽标的类别。
+local function change_kind(code)
+  if code == "D" then return "deleted" end
+  if code == "R" then return "renamed" end
+  if code == "A" or code == "C" then return "added" end
+  return "modified"
+end
+
+-- 每个节点只显示一枚状态徽标，暂存状态交给 Git 视图和 Gitsigns。
+local function git_status(config, node, state)
+  if node.type == "message" then return {} end
+  if node.type == "directory" and config.hide_when_expanded and node:is_expanded() then
+    return {}
+  end
+  local status =
+    require("neo-tree.git").find_existing_status_code(node.path, state.git_base_by_worktree)
+  if not status then return {} end
+  if type(status) == "table" then status = status[1] end
+
+  local kind
+  if status == "?" then
+    kind = "untracked"
+  elseif status == "!" then
+    kind = "ignored"
+  else
+    local x, y = status:sub(1, 1), status:sub(2, 2)
+    if require("neo-tree.git.parser").status_code_is_conflict(x, y) then
+      kind = "conflict"
+    else
+      kind = change_kind(y ~= "" and y ~= "." and y or x)
+    end
+  end
+
+  local symbol = git_symbols[kind]
+  if vim.fn.strchars(symbol) == 1 then symbol = symbol .. " " end
+  return { text = symbol, highlight = git_highlights[kind] }
+end
+
 -- 只覆盖文件图标，目录和选中标记由 Neo-tree 合并默认配置。
 local file_icons = {
   ---@param icon neotree.Render.Node
@@ -147,8 +210,11 @@ local function tree(toggle)
           { source = "git_status", display_name = "Git" },
         },
       },
-      -- 文件图标与顶部文件栏共用 mini.icons。
-      default_component_configs = { icon = file_icons },
+      -- 文件图标与顶部文件栏共用 mini.icons；未保存编辑沿用旧版圆点。
+      default_component_configs = {
+        icon = file_icons,
+        modified = { symbol = "" },
+      },
       -- 给自定义操作命名，帮助和按键提示都能识别，避免显示空白或通用移动说明。
       commands = {
         collapse_or_focus_parent = left,
@@ -177,7 +243,11 @@ local function tree(toggle)
           Y = "copy_name_or_path",
         },
       },
+      -- 文件树、缓冲区和 Git 视图共用同一套状态徽标。
+      buffers = { components = { git_status = git_status } },
+      git_status = { components = { git_status = git_status } },
       filesystem = {
+        components = { git_status = git_status },
         -- 不接管 :edit 目录。
         hijack_netrw_behavior = "disabled",
         -- 侧栏跟随当前编辑的文件。

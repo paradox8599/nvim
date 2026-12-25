@@ -9,6 +9,10 @@
       "src": "https://github.com/AstroNvim/astrotheme",
       "version": "4.0.0 - 5.0.0"
     },
+    "catppuccin": {
+      "rev": "0fc09c2756ba025daca0ade5134665cadd78c5c9",
+      "src": "https://github.com/catppuccin/nvim"
+    },
     "conform.nvim": {
       "rev": "d016443b1275c990cb7b278777e1129ee403191f",
       "src": "https://github.com/stevearc/conform.nvim"

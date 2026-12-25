@@ -101,9 +101,9 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 ### 主题
 
-`Space fT` 可选 Neovim 内置的 Catppuccin Mocha（默认）、Tokyo Night（Night）、VS Code Dark 和 Astrodark。选择保存在 `stdpath('state')/theme`，各机器互不影响。
+`Space fT` 可以对比 Catppuccin 的 `Mocha · Built-in`（内置微调版，默认）和 `Mocha · Official`（官方插件原色），也可选 Tokyo Night（Night）、VS Code Dark 和 Astrodark。选择保存在 `stdpath('state')/theme`，各机器互不影响。
 
-配色跟随终端明暗，浅色版依次为 Latte、Tokyo Night Day、VS Code Light 和 Astrolight。[主题微调](lua/ui/theme_highlights.lua) 只在深色模式生效，涵盖行号、浮窗、语法高亮和 Markdown 配色。
+配色跟随终端明暗，两款 Mocha 切换到各自的 Latte，其余主题对应 Tokyo Night Day、VS Code Light 和 Astrolight。[主题微调](lua/ui/theme_highlights.lua) 只在深色模式生效，官方 Mocha 不套用内置版的调整。
 
 ### Markdown
 

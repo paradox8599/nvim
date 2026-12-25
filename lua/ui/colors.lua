@@ -1,7 +1,12 @@
 -- 主题选择。只记住本机选择的主题，深浅色仍由终端决定。
 local M = {}
 
--- Catppuccin 使用内置版。其他主题只注册运行时路径，选中或预览时才加载配色。
+-- 官方插件也提供同名的 catppuccin。放在内置主题之后，用带款式的名称选中官方版。
+vim.pack.add({ { src = "https://github.com/catppuccin/nvim", name = "catppuccin" } }, {
+  load = function(plugin) vim.opt.runtimepath:append(plugin.path) end,
+})
+
+-- 只注册运行时路径，选中或预览时才加载配色。
 vim.pack.add({
   { src = "https://github.com/folke/tokyonight.nvim", version = vim.version.range "4.x" },
   "https://github.com/Mofiqul/vscode.nvim",
@@ -10,7 +15,17 @@ vim.pack.add({
 
 -- 用深色方案名标识主题。内置 Catppuccin 和 VS Code 的深浅配色各自共用一个入口。
 local themes = {
-  { id = "catppuccin", dark = "Catppuccin Mocha", light = "Catppuccin Latte" },
+  {
+    id = "catppuccin",
+    dark = "Catppuccin Mocha · Built-in",
+    light = "Catppuccin Latte · Built-in",
+  },
+  {
+    id = "catppuccin-mocha",
+    day = "catppuccin-latte",
+    dark = "Catppuccin Mocha · Official",
+    light = "Catppuccin Latte · Official",
+  },
   {
     id = "tokyonight-night",
     day = "tokyonight-day",
