@@ -1,5 +1,7 @@
 -- 按文件限制语言服务器，沿用 nvim-lspconfig 的启动参数和工作区识别。
 
+local servers = require "languages.servers"
+
 -- 向服务声明支持文件改名前的引用更新请求和改名后的通知，移动文件也使用同一协议。
 vim.lsp.config("*", {
   capabilities = { workspace = { fileOperations = { willRename = true, didRename = true } } },
@@ -45,8 +47,34 @@ vim.lsp.config("yamlls", {
   before_init = load_schemas "yaml",
 })
 
+-- 只让 vtsls 处理 Vue 组件中的脚本，普通 JS / TS 继续使用 tsc。
+vim.lsp.config("vtsls", {
+  filetypes = { "vue" },
+  before_init = function(_, config)
+    -- 先查项目依赖，再使用 Mason 随 Vue 服务安装的插件。
+    local location = vim.fs.joinpath(config.root_dir, "node_modules/@vue/language-server")
+    if not vim.uv.fs_stat(location) then
+      location = vim.fs.joinpath(
+        vim.fn.stdpath "data",
+        "mason/packages/vue-language-server/node_modules/@vue/language-server"
+      )
+    end
+    local plugin = {
+      name = "@vue/typescript-plugin",
+      location = location,
+      languages = { "vue" },
+      configNamespace = "typescript",
+    }
+    config.settings = vim.tbl_deep_extend(
+      "force",
+      config.settings or {},
+      { vtsls = { tsserver = { globalPlugins = { plugin } } } }
+    )
+  end,
+})
+
 -- 全局启用的语言服务在每个缓冲区单独判断，避免一个项目改变其他项目的选择。
-local function restrict(name, role)
+local function restrict(name, spec)
   local config = vim.lsp.config[name]
   if not config then return end
   vim.lsp.config(name, {
@@ -59,7 +87,14 @@ local function restrict(name, role)
     },
     root_dir = function(buf, on_dir)
       local tools = vim.b[buf].language_tools or {}
-      if tools[role] ~= name then return end
+      local extra = (tools.extra or {})[name]
+      if tools.server ~= name and tools.lint ~= name and not extra then return end
+      -- 两个包可能先后装好。后一个启用时 Neovim 会重新检查已打开的缓冲区。
+      if name == "vue_ls" and vim.fn.executable "vtsls" == 0 then return end
+      if name == "vtsls" and vim.fn.executable "vue-language-server" == 0 then return end
+      if spec.requires and vim.fn.executable(spec.requires) == 0 then return end
+      if extra then return on_dir(extra) end
+      if tools.server == name and tools.root then return on_dir(tools.root) end
       -- 保留上游的项目识别、版本检查和工作区复用逻辑。
       if type(config.root_dir) == "function" then return config.root_dir(buf, on_dir) end
       on_dir(
@@ -68,20 +103,8 @@ local function restrict(name, role)
     end,
   })
 end
-for _, name in ipairs {
-  "ty",
-  "basedpyright",
-  "pyright",
-  "pyrefly",
-  "tsc",
-  "denols",
-  "jsonls",
-  "yamlls",
-} do
-  restrict(name, "server")
-end
-for _, name in ipairs { "ruff", "biome", "eslint", "oxlint" } do
-  restrict(name, "lint")
+for name, spec in pairs(servers) do
+  restrict(name, spec)
 end
 
 -- 同一个工具能做多件事时，格式化统一交给 Conform，悬停文档留给主语言服务。
@@ -91,7 +114,13 @@ vim.api.nvim_create_autocmd("LspAttach", {
     if not client then return end
     local tools = vim.b[event.buf].language_tools or {}
     if client.name == tools.lint then client.server_capabilities.hoverProvider = false end
-    if tools.format ~= nil and (client.name == tools.server or client.name == tools.lint) then
+    -- HTML 等服务可能同时处理有、无 Prettier 配置的子目录，由 :Format 逐文件选择。
+    local spec = servers[client.name]
+    if
+      client.name == tools.lint
+      or (tools.extra or {})[client.name]
+      or (spec and spec.external_format)
+    then
       client.server_capabilities.documentFormattingProvider = false
       client.server_capabilities.documentRangeFormattingProvider = false
     end
@@ -106,7 +135,8 @@ require("mason-lspconfig").setup {
       -- Markdown 只用 rumdl 的 fmt 命令，安装后不启动检查服务。
       "rumdl",
       "emmylua_ls",
-      "vtsls",
+      -- Dockerfile 和 Compose 已分别选用专用服务。
+      "docker_language_server",
       "ts_ls",
       "tsgo",
       "pylsp",

@@ -4,8 +4,15 @@ local presets = require "languages.presets"
 vim.filetype.add {
   -- 沿用 .dockerignore 的高亮，避免把 Dockerfile.dockerignore 误识别为 Dockerfile。
   extension = { dockerignore = "gitignore" },
-  -- 普通 .log 使用内置日志高亮，优先保留系统日志等专用文件类型。
-  pattern = { [".*%.[lL][oO][gG]"] = { "log", { priority = -math.huge } } },
+  pattern = {
+    -- 普通 .log 使用内置日志高亮，优先保留系统日志等专用文件类型。
+    [".*%.[lL][oO][gG]"] = { "log", { priority = -math.huge } },
+    -- Compose 及其覆盖文件使用专用服务，其他 YAML 仍由 yamlls 处理。
+    ["compose%.ya?ml"] = "yaml.docker-compose",
+    ["compose%..+%.ya?ml"] = "yaml.docker-compose",
+    ["docker%-compose%.ya?ml"] = "yaml.docker-compose",
+    ["docker%-compose%..+%.ya?ml"] = "yaml.docker-compose",
+  },
 }
 
 -- 按需安装解析器，使用内置 Tree-sitter 高亮，大文件保留传统语法高亮。
@@ -61,21 +68,18 @@ vim.api.nvim_create_autocmd("FileType", {
     local path = vim.api.nvim_buf_get_name(buf)
     if vim.bo[buf].buftype ~= "" or path == "" or path:find "://" then return end
     local preset = presets[event.match]
-    if not preset then
-      vim.b[buf].language_tools = nil
-      -- 预设外只需恢复自选服务，延后到首屏绘制之后。
-      if
-        not package.loaded["languages.manager"]
-        and vim.uv.fs_stat(vim.fn.stdpath "data" .. "/mason/packages")
-      then
-        vim.schedule(function() require "languages.manager" end)
-      end
-      return
-    end
     -- 先记录选择，再启用服务。vim.lsp.enable 会立即检查已经打开的文件。
-    local tools = preset(vim.fs.dirname(path), buf)
+    local tools = preset and preset(vim.fs.dirname(path), buf)
     vim.b[buf].language_tools = tools
-    require("languages.manager").ensure(buf, tools)
+    if tools and next(tools) then
+      require("languages.manager").ensure(buf, tools)
+    elseif
+      not package.loaded["languages.manager"]
+      and vim.uv.fs_stat(vim.fn.stdpath "data" .. "/mason/packages")
+    then
+      -- 没选中工具时仍恢复手动安装的其他服务，延后到首屏绘制之后。
+      vim.schedule(function() require "languages.manager" end)
+    end
   end,
 })
 

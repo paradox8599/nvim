@@ -74,28 +74,21 @@ function M.install(name, on_done)
   end))
 end
 
--- 服务名、命令名和 Mason 包名多数相同，只列出例外。
-local packages = {
-  eslint = "eslint-lsp",
-  lua_ls = "lua-language-server",
-  denols = "deno",
-  ruff_format = "ruff",
-  jsonls = "json-lsp",
-  yamlls = "yaml-language-server",
-}
-local commands = {
-  eslint = "vscode-eslint-language-server",
-  jsonls = "vscode-json-language-server",
-  basedpyright = "basedpyright-langserver",
-  pyright = "pyright-langserver",
-}
+local servers = require "languages.servers"
 
 -- 安装前也检查项目本地的 Node 工具。具体启动路径由 Conform 和 nvim-lspconfig 选择。
-local function available(buf, name, cmd)
+local function available(buf, name, cmd, root, spec)
+  -- Astro 依赖 TS 的 JavaScript API。只有 TS 7 时需要 Mason 包附带的兼容 SDK。
+  if name == "astro" and not registry.is_installed(spec.package) then
+    local sdk = require("lspconfig.util").get_typescript_server_path(root)
+    if sdk == "" or not vim.uv.fs_stat(vim.fs.joinpath(sdk, "typescript.js")) then return false end
+  end
   if vim.fn.executable(cmd) == 1 then return true end
-  -- jsonls 和 yamlls 只从工作区根目录启动本地命令，其他层级的安装不能替代它。
-  if name == "jsonls" or name == "yamlls" then
-    local root = vim.fs.root(buf, ".git") or vim.fs.dirname(vim.api.nvim_buf_get_name(buf))
+  -- 这些服务只从语言服务的工作区根目录启动本地命令。
+  if spec.project_bin then
+    root = root
+      or vim.fs.root(buf, vim.lsp.config[name].root_markers or ".git")
+      or vim.fs.dirname(vim.api.nvim_buf_get_name(buf))
     return vim.fn.executable(vim.fs.joinpath(root, "node_modules", ".bin", cmd)) == 1
   end
   if not vim.tbl_contains({ "prettier", "biome", "tsc", "oxlint", "eslint" }, name) then
@@ -109,29 +102,42 @@ local function available(buf, name, cmd)
   return false
 end
 
--- 优先复用已可执行的工具。
-function M.ensure(buf, tools)
-  for role, name in pairs(tools) do
-    if name then
-      local package = packages[name] or name
-      local cmd = commands[name] or package
-      if not available(buf, name, cmd) then
-        M.install(package)
-      elseif name == "tsc" and not vim.lsp.is_enabled(name) then
-        -- 旧版 tsc 只有编译器。先让上游预设检查项目和 PATH 中是否有支持 --lsp 的版本。
-        local found = false
-        local root = (vim.lsp.config.tsc or {}).root_dir
-        if type(root) == "function" then root(buf, function() found = true end) end
-        if found then
-          vim.lsp.enable(name)
-        else
-          M.install(package)
-        end
-      elseif role ~= "format" and not vim.lsp.is_enabled(name) then
-        vim.lsp.enable(name)
-      end
-    end
+-- 检查工具链，避免反复尝试安装无法使用的服务。
+local function ensure(buf, name, root, formatter)
+  if not name then return end
+  local spec = servers[name] or {}
+  local required = spec.requires
+  if required and vim.fn.executable(required) == 0 then
+    vim.notify_once(name .. " requires " .. required .. " on PATH", vim.log.levels.WARN)
+    return
   end
+  local package = spec.package or (name == "ruff_format" and "ruff" or name)
+  if not available(buf, name, spec.cmd or package, root, spec) then
+    if spec.system then
+      vim.notify_once("nixd not found · Add nixd to your Nix environment", vim.log.levels.INFO)
+      return
+    end
+    return M.install(package)
+  end
+  if formatter or not servers[name] or vim.lsp.is_enabled(name) then return end
+  -- 旧版 tsc 只有编译器。先让上游预设检查是否有支持 --lsp 的版本。
+  if name == "tsc" then
+    local found = false
+    local detect = (vim.lsp.config.tsc or {}).root_dir
+    if type(detect) == "function" then detect(buf, function() found = true end) end
+    if not found then return M.install(package) end
+  end
+  vim.lsp.enable(name)
+end
+
+-- 只有语言服务需要启用；ShellCheck 和外部格式化器只需在 PATH 中可用。
+function M.ensure(buf, tools)
+  ensure(buf, tools.format, nil, true)
+  ensure(buf, tools.lint)
+  for name, root in pairs(tools.extra or {}) do
+    ensure(buf, name, root)
+  end
+  ensure(buf, tools.server, tools.root)
 end
 
 return M

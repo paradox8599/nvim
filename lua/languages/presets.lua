@@ -1,4 +1,4 @@
--- 语言预设。每个文件只选一个主服务、一个检查器和一个格式化器，安装情况不参与排序。
+-- 语言预设。每个文件只选一个主服务、一个检查器和一个格式化器，按需添加框架支持。
 local M = {}
 
 -- 同一项目可以在子目录另选工具，查到仓库根目录为止。
@@ -145,6 +145,61 @@ local function script(dir, buf, default)
   return tools
 end
 
+-- 从依赖和配置文件识别框架。Tailwind v4 项目可以没有 tailwind.config.js。
+local frameworks = {
+  vue = { "vue", "nuxt", "@vitejs/plugin-vue" },
+  astro = { "astro" },
+  svelte = { "svelte", "@sveltejs/kit" },
+  tailwind = { "tailwindcss", "@tailwindcss/vite", "@tailwindcss/postcss" },
+}
+
+local function uses(dir, manifest, framework)
+  for _, ext in ipairs { "js", "ts", "mjs", "cjs", "mts", "cts" } do
+    if vim.uv.fs_stat(vim.fs.joinpath(dir, framework .. ".config." .. ext)) then return true end
+  end
+  for _, key in ipairs {
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+  } do
+    local deps = manifest[key]
+    if type(deps) == "table" then
+      for _, dep in ipairs(frameworks[framework]) do
+        if deps[dep] then return true end
+      end
+    end
+  end
+end
+
+-- 组件和 Tailwind 可以属于不同的工作区。每层只读取一次 package.json，不执行项目代码。
+local function frontend(buf, tools, framework)
+  local extra = {}
+  for dir in vim.fs.parents(vim.api.nvim_buf_get_name(buf)) do
+    local manifest = {}
+    local text = read(vim.fs.joinpath(dir, "package.json"))
+    if text ~= "" then
+      local ok, data = pcall(vim.json.decode, text)
+      if ok and type(data) == "table" then manifest = data end
+    end
+    if framework and not tools.root and uses(dir, manifest, framework) then
+      tools.server = framework == "vue" and "vue_ls" or framework
+      tools.root = dir
+      -- Vue 的脚本部分需要单独的 TypeScript 插件宿主。
+      if framework == "vue" then extra.vtsls = dir end
+    end
+    if not extra.tailwindcss and uses(dir, manifest, "tailwind") then extra.tailwindcss = dir end
+    if
+      (extra.tailwindcss and (not framework or tools.root))
+      or vim.uv.fs_stat(vim.fs.joinpath(dir, ".git"))
+    then
+      break
+    end
+  end
+  if next(extra) then tools.extra = extra end
+  return tools
+end
+
 -- 沿用 TypeScript 7 的内置语言服务，Deno 项目交给 Deno 自己处理。
 local function typescript(dir, buf)
   local root = find(dir, {
@@ -160,7 +215,7 @@ local function typescript(dir, buf)
   if root and vim.startswith(vim.fs.basename(root), "deno.") then return { server = "denols" } end
   local tools = script(dir, buf, "prettier")
   tools.server = "tsc"
-  return tools
+  return frontend(buf, tools)
 end
 for _, ft in ipairs { "javascript", "javascriptreact", "typescript", "typescriptreact" } do
   M[ft] = typescript
@@ -178,18 +233,81 @@ M.jsonc = M.json
 local function yaml(dir, buf)
   return { server = "yamlls", format = prettier_root(dir, buf) and "prettier" or false }
 end
-for _, ft in ipairs { "yaml", "yaml.docker-compose", "yaml.gitlab", "yaml.helm-values" } do
+for _, ft in ipairs { "yaml", "yaml.gitlab", "yaml.helm-values" } do
   M[ft] = yaml
 end
 
--- 这些文件只在项目配置了 Web 工具时接入。
-for _, ft in ipairs { "css", "graphql", "html" } do
-  M[ft] = web
+-- Compose 沿用 YAML 的格式化策略，只连接专用语言服务。
+M["yaml.docker-compose"] = function(dir, buf)
+  local tools = yaml(dir, buf)
+  tools.server = "docker_compose_language_service"
+  return tools
+end
+function M.dockerfile() return { server = "dockerls" } end
+
+-- HTML 和 CSS 优先使用项目指定的格式化器；SCSS / Less 不交给 Biome。
+M.graphql = web
+for _, ft in ipairs { "html", "css", "scss", "less" } do
+  M[ft] = function(dir, buf)
+    local tools
+    if ft == "scss" or ft == "less" then
+      tools = { format = prettier_root(dir, buf) and "prettier" or nil }
+    else
+      tools = web(dir, buf)
+    end
+    tools.server = ft == "html" and "html" or "cssls"
+    return frontend(buf, tools)
+  end
 end
 
+-- 单独查看组件时不安装框架服务。
 for _, ft in ipairs { "vue", "svelte", "astro" } do
-  M[ft] = script
+  M[ft] = function(dir, buf) return frontend(buf, script(dir, buf), ft) end
 end
+
+-- ShellCheck 由 bashls 调用，shfmt 只负责手动格式化。
+function M.sh() return { server = "bashls", lint = "shellcheck", format = "shfmt" } end
+M.bash = M.sh
+
+-- Taplo 已停止维护。有 Taplo 配置的项目仍遵循原有约定。
+function M.toml(dir)
+  local config = find(dir, { "tombi.toml", "taplo.toml", ".taplo.toml" })
+  if config and vim.fs.basename(config) ~= "tombi.toml" then return { server = "taplo" } end
+  return { server = "tombi" }
+end
+
+-- 重型索引服务只在对应项目中启动，普通 Git 仓库本身不算项目标记。
+function M.rust(dir)
+  if not find(dir, { "Cargo.toml", "rust-project.json" }) then return {} end
+  return { server = "rust_analyzer" }
+end
+function M.go(dir)
+  if not find(dir, { "go.mod", "go.work" }) then return {} end
+  return { server = "gopls" }
+end
+M.gomod, M.gowork, M.gotmpl = M.go, M.go, M.go
+
+local function clang(dir)
+  local config = find(dir, {
+    ".clangd",
+    "compile_commands.json",
+    "compile_flags.txt",
+    "CMakeLists.txt",
+    "meson.build",
+    "configure.ac",
+    "Makefile",
+    "build.ninja",
+    "xmake.lua",
+  })
+  if not config then return {} end
+  return { server = "clangd", root = vim.fs.dirname(config) }
+end
+for _, ft in ipairs { "c", "cpp", "c.doxygen", "cpp.doxygen", "objc", "objcpp", "cuda" } do
+  M[ft] = clang
+end
+
+-- nixd 由 Nix 环境提供，不在打开文件时修改系统配置。
+function M.nix() return { server = "nixd" } end
 
 -- LuaLS 负责代码理解，StyLua 只作为命令行格式化器。
 function M.lua() return { server = "lua_ls", format = "stylua" } end
