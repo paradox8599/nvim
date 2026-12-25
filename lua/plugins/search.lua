@@ -26,6 +26,14 @@ local function document_headings()
   })
 end
 
+-- 重新打开上一次搜索，保留筛选内容、选中项和列表位置。
+map(
+  "n",
+  "<leader>f<CR>",
+  function() require("plugins.snacks").picker.resume() end,
+  "Resume previous search"
+)
+
 -- 按文件名模糊搜索。在 Git 仓库根目录也列出隐藏文件，仍遵守忽略规则。
 map(
   "n",

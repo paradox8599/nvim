@@ -89,6 +89,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space yy` / `Space p` | 复制整行到系统剪贴板 / 从系统剪贴板粘贴。可视模式用 `Space y` 复制选区 |
 | `Space Space u` | 打开或关闭撤销树，`j` / `k` 浏览版本 |
 | `Space e` / `Space o` | 开关文件树 / 在树与编辑窗口间切换。树内 `h`、`l` 收展或打开，`[b`、`]b` 切换视图，`Y` 复制路径 |
+| `Space f` `Enter` | 继续上次搜索，保留筛选内容、选中项和列表位置 |
 | `Space ff` / `Space fF` | 按文件名搜索 / 包含隐藏和忽略的文件，仍排除 `.git` |
 | `Space fw` / `Space fc` / `Space ft` | 搜索正文、光标下的词、TODO 和 FIXME 等注释 |
 | `Space fT` | 切换主题。上下移动实时预览，`Enter` 确认并记住本机选择，`Esc` 取消 |
