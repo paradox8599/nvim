@@ -77,12 +77,10 @@ local function context()
 end
 
 local function candidates(ctx)
-  local dir = vim.fn.expand "%:p:h"
-  local function absolute(path)
-    return fs.normalize(fs.abspath(vim.uri.decode(path), { cwd = dir }), { expand_env = false })
-  end
-  if ctx.target then return anchors(ctx.target ~= "" and absolute(ctx.target) or nil) end
-  return paths(ctx.prefix == "" and dir or absolute(ctx.prefix), ctx.image)
+  local path = link.resolve(ctx.target or ctx.prefix)
+  if path ~= "" then path = fs.normalize(path, { expand_env = false }) end
+  if ctx.target then return anchors(path ~= "" and path or nil) end
+  return paths(path == "" and vim.fn.expand "%:p:h" or path, ctx.image)
 end
 
 return function()

@@ -122,7 +122,19 @@ function M.ensure(buf, tools)
   for name, root in pairs(tools.extra or {}) do
     server(name, root)
   end
-  server(tools.server, tools.root)
+  if tools.server == "tsc" then
+    node.typescript(buf, tools.root, function(cmd, err)
+      if err then
+        vim.notify_once(err, vim.log.levels.WARN)
+      elseif not cmd then
+        M.install "tsc"
+      elseif not vim.lsp.is_enabled "tsc" then
+        vim.lsp.enable "tsc"
+      end
+    end)
+  else
+    server(tools.server, tools.root)
+  end
   if #enable > 0 then vim.lsp.enable(enable) end
 end
 

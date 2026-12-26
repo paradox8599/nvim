@@ -99,6 +99,25 @@ local function files_for(needle, ready)
   end)
 end
 
+-- 每批约 8ms。文件列表只排一次序，每次重新筛选时从头读，优先使用缓冲区正文。
+local function batches(paths, files, collect, needle)
+  local i = 1
+  return function()
+    local start, items = vim.uv.hrtime(), {}
+    while i <= #paths do
+      local path = paths[i]
+      local buf = files[path] or nil
+      local text = M.read(path, buf)
+      if not needle or text:find(needle, 1, true) then
+        collect({ path = path, buf = buf, text = text }, items)
+      end
+      i = i + 1
+      if vim.uv.hrtime() - start > 8000000 then break end
+    end
+    return items, i <= #paths
+  end
+end
+
 -- 标题和反向链接分批送给 Picker，输入时可以先筛已有结果；关闭后停止解析。
 function M.pick(title, needle, collect)
   files_for(needle, function(root, paths, files, task)
@@ -110,19 +129,11 @@ function M.pick(title, needle, collect)
       win = { preview = { wo = { foldenable = false, wrap = true } } },
       finder = function(_, ctx)
         return function(emit)
-          local i = 1
-          while i <= #paths do
-            local items = ctx.async:schedule(function()
-              local start, batch = vim.uv.hrtime(), {}
-              repeat
-                local path = paths[i]
-                local buf = files[path] or nil
-                local text = M.read(path, buf)
-                collect({ path = path, buf = buf, text = text }, batch)
-                i = i + 1
-              until i > #paths or vim.uv.hrtime() - start > 8000000
-              return batch
-            end)
+          local read = batches(paths, files, collect)
+          local more = #paths > 0
+          while more do
+            local items
+            items, more = ctx.async:schedule(read)
             for _, item in ipairs(items) do
               -- 只匹配显示的项目相对路径，避免仓库名命中所有结果。
               item.text = item.text .. " " .. (fs.relpath(root, item.file) or item.file)
@@ -139,24 +150,15 @@ end
 function M.scan(needle, visit, finish)
   local source = api.nvim_get_current_buf()
   files_for(needle, function(root, paths, files, task)
-    local i = 1
+    local read = batches(paths, files, visit, needle)
     local function batch()
       if api.nvim_get_current_buf() ~= source then return feedback.dismiss(task) end
-      local start = vim.uv.hrtime()
-      while i <= #paths do
-        local path = paths[i]
-        local buf = files[path] or nil
-        local ok, err = pcall(function()
-          local text = M.read(path, buf)
-          if text:find(needle, 1, true) then visit { path = path, buf = buf, text = text } end
-        end)
-        if not ok then
-          feedback.dismiss(task)
-          return vim.notify(tostring(err), vim.log.levels.ERROR)
-        end
-        i = i + 1
-        if vim.uv.hrtime() - start > 8000000 then return vim.schedule(batch) end
+      local ok, result, more = pcall(read)
+      if not ok then
+        feedback.dismiss(task)
+        return vim.notify(tostring(result), vim.log.levels.ERROR)
       end
+      if more then return vim.schedule(batch) end
       feedback.dismiss(task)
       finish(root)
     end

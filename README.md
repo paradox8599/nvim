@@ -219,6 +219,8 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 同一工作区的同名 Node 语言服务共用一个进程，从工作区根目录向上找命令。子包若共用工作区，只装在子包内的语言服务器不会被选中。格式化器仍从当前文件所在目录向上查找。
 
+TypeScript 优先读取命令实际指向的包版本，无法确认时在后台运行 `--version`。探测超时会继续尝试其他候选；若仍无法确认版本，会提示原因并跳过本次自动安装。
+
 **Prettier 和 Biome**：离文件更近的配置优先，同目录优先 Biome。若 Biome 关闭了格式化且有 Prettier 配置，则由 Prettier 格式化，Biome 仍可负责检查。
 
 完整规则见 [presets.lua](lua/languages/presets.lua)，工具包名与前置条件见 [servers.lua](lua/languages/servers.lua)。

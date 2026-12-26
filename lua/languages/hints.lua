@@ -1,12 +1,11 @@
 -- Inlay Hints：整个会话共用开关和显示范围，默认只显示各窗口光标所在行。
 local api = vim.api
 local map = require "lib.map"
-local enabled, full = true, false
+local M = { enabled = true }
+local full = false
 local method = "textDocument/inlayHint"
 local group = api.nvim_create_augroup("line_hints", { clear = true })
 local lines = {}
-local formatters = {}
-local on_toggle = {}
 
 -- 取消旧请求并清除提示。只有同一窗口继续显示当前文件时才复用计时器。
 local function clear(win, keep_timer)
@@ -23,7 +22,7 @@ local function clear(win, keep_timer)
 end
 
 -- 语言服务可以返回纯文本或分段标签。按服务使用的字符编码换算字节列。
-local function render(buf, ns, client, hint)
+function M.render(buf, ns, client, hint, format)
   local row = hint.position.line
   local line = api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
   if not line then return end
@@ -32,7 +31,6 @@ local function render(buf, ns, client, hint)
   if type(text) == "table" then
     text = table.concat(vim.tbl_map(function(part) return part.value end, text))
   end
-  local format = formatters[client.name]
   if format then
     text, hl, col = format(buf, line, col, text)
     if not text then return end
@@ -59,7 +57,7 @@ local function request(win, state)
     local client = vim.lsp.get_client_by_id(ctx.client_id)
     if not client then return end
     for _, hint in ipairs(hints) do
-      if hint.position.line == row then render(buf, state.ns, client, hint) end
+      if hint.position.line == row then M.render(buf, state.ns, client, hint) end
     end
   end)
   state.cancel = cancel
@@ -95,7 +93,7 @@ local function watch()
   for win in pairs(lines) do
     clear(win)
   end
-  if not enabled or full then return end
+  if not M.enabled or full then return end
 
   -- 只在切换窗口、文件或语言服务时检查能力，普通移动跳过不支持提示的窗口。
   api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
@@ -127,7 +125,7 @@ local function watch()
     group = group,
     callback = function(event)
       vim.schedule(function()
-        if not enabled or full or not api.nvim_buf_is_loaded(event.buf) then return end
+        if not M.enabled or full or not api.nvim_buf_is_loaded(event.buf) then return end
         for _, win in ipairs(vim.fn.win_findbuf(event.buf)) do
           clear(win)
           update(win)
@@ -143,93 +141,24 @@ watch()
 
 -- 原生开关只用于全文件模式，启动时无需提前初始化 LSP。
 local function apply()
-  vim.lsp.inlay_hint.enable(enabled and full)
+  vim.lsp.inlay_hint.enable(M.enabled and full)
   watch()
 end
 
 -- 小写 h 只切换显示范围，不改变全局开关。
 map("n", "<leader>uh", function()
   full = not full
-  if enabled then apply() end
+  if M.enabled then apply() end
   vim.notify("Inlay hint scope: " .. (full and "entire file" or "current line"))
 end, "Toggle inlay hints: current line or full file")
 
 -- 大写 H 全局开关，再次开启时沿用上次的显示范围。
 map("n", "<leader>uH", function()
-  enabled = not enabled
+  M.enabled = not M.enabled
   apply()
-  for name, refresh in pairs(on_toggle) do
-    for _, client in ipairs(vim.lsp.get_clients { name = name }) do
-      refresh(client)
-    end
-  end
-  local status = enabled and "on" or "off"
+  if M.on_toggle then M.on_toggle() end
+  local status = M.enabled and "on" or "off"
   vim.notify("Inlay hints: " .. status)
 end, "Toggle inlay hints globally")
 
--- 始终需要全文提示的服务单独请求。跟随文档同步和服务刷新，不跟随光标或 uh。
-local function full_file(name, format)
-  formatters[name] = format
-  local ns = api.nvim_create_namespace("full_hints:" .. name)
-  local pending = {}
-
-  local function refresh(client, buf)
-    local id = pending[buf]
-    if id and client.requests[id] then client:cancel_request(id) end
-    pending[buf] = nil
-    if not enabled or not api.nvim_buf_is_loaded(buf) then
-      api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-      return
-    end
-
-    local ok, request_id = client:request(method, {
-      textDocument = vim.lsp.util.make_text_document_params(buf),
-      range = vim.range(buf, 0, 0, api.nvim_buf_line_count(buf), 0):to_lsp(client.offset_encoding),
-    }, function(err, hints, ctx)
-      if pending[buf] ~= ctx.request_id then return end
-      pending[buf] = nil
-      if err or not enabled or not client.attached_buffers[buf] then return end
-      if ctx.version ~= vim.lsp.util.buf_versions[buf] then return end
-      api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-      for _, hint in ipairs(hints or {}) do
-        render(buf, ns, client, hint)
-      end
-    end, buf)
-    if ok then pending[buf] = request_id end
-  end
-
-  api.nvim_create_autocmd({ "LspNotify", "LspDetach" }, {
-    callback = function(event)
-      local action = event.data.method
-      if
-        event.event == "LspNotify"
-        and action ~= "textDocument/didOpen"
-        and action ~= "textDocument/didChange"
-      then
-        return
-      end
-      local client = vim.lsp.get_client_by_id(event.data.client_id)
-      if not client or client.name ~= name then return end
-      if event.event == "LspDetach" then
-        pending[event.buf] = nil
-        api.nvim_buf_clear_namespace(event.buf, ns, 0, -1)
-      elseif enabled then
-        refresh(client, event.buf)
-      end
-    end,
-  })
-
-  local function refresh_all(client)
-    for buf in pairs(client.attached_buffers) do
-      refresh(client, buf)
-    end
-  end
-  on_toggle[name] = refresh_all
-  return function(err, _, ctx)
-    local client = vim.lsp.get_client_by_id(ctx.client_id)
-    if not err and enabled and client then refresh_all(client) end
-    return vim.NIL
-  end
-end
-
-return { full_file = full_file }
+return M

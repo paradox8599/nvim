@@ -2,6 +2,7 @@
 if vim.fn.executable "deps-lsp" == 0 then return end
 local map = require "lib.map"
 local start = require "languages.start"
+local api = vim.api
 
 local manifests = {}
 for _, name in ipairs {
@@ -31,8 +32,8 @@ for _, name in ipairs {
 end
 
 local function root_dir(buf)
-  if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= "" then return end
-  local path = vim.api.nvim_buf_get_name(buf)
+  if not api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= "" then return end
+  local path = api.nvim_buf_get_name(buf)
   local name = vim.fs.basename(path)
   if not manifests[name] and not name:match "%.[cf]sproj$" and not name:match "%.vbproj$" then
     return
@@ -47,7 +48,7 @@ end
 local function update(buf, line, col, text)
   local version = text:match "^↑ (.+)$"
   if not version then return end
-  local file = vim.fs.basename(vim.api.nvim_buf_get_name(buf))
+  local file = vim.fs.basename(api.nvim_buf_get_name(buf))
   local satisfies = require "languages.dependency_range"
   local allowed = satisfies(file, line:sub(1, col), version)
   -- 把提示移到闭引号和逗号之后，避免看起来像版本字符串的一部分。
@@ -56,6 +57,70 @@ local function update(buf, line, col, text)
   if allowed == nil then return "· " .. version, "LspInlayHint", col end
   if allowed then return text, "DiagnosticSignHint", col end
   return "↗ " .. version, "Comment", col
+end
+
+-- 版本提示始终按全文请求，跟随全局开关和文档同步，不跟随光标或 uh。
+local hints = require "languages.hints"
+local ns = api.nvim_create_namespace "full_hints:deps_lsp"
+local pending = {}
+
+local function refresh(client, buf)
+  local id = pending[buf]
+  if id and client.requests[id] then client:cancel_request(id) end
+  pending[buf] = nil
+  if not api.nvim_buf_is_loaded(buf) then return end
+  if not hints.enabled then
+    api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+    return
+  end
+
+  local ok, request_id = client:request("textDocument/inlayHint", {
+    textDocument = vim.lsp.util.make_text_document_params(buf),
+    range = vim.range(buf, 0, 0, api.nvim_buf_line_count(buf), 0):to_lsp(client.offset_encoding),
+  }, function(err, result, ctx)
+    if pending[buf] ~= ctx.request_id then return end
+    pending[buf] = nil
+    if err or not hints.enabled or not client.attached_buffers[buf] then return end
+    if ctx.version ~= vim.lsp.util.buf_versions[buf] then return end
+    api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+    for _, hint in ipairs(result or {}) do
+      hints.render(buf, ns, client, hint, update)
+    end
+  end, buf)
+  if ok then pending[buf] = request_id end
+end
+
+api.nvim_create_autocmd({ "LspNotify", "LspDetach" }, {
+  callback = function(event)
+    local action = event.data.method
+    if
+      event.event == "LspNotify"
+      and action ~= "textDocument/didOpen"
+      and action ~= "textDocument/didChange"
+    then
+      return
+    end
+    local client = vim.lsp.get_client_by_id(event.data.client_id)
+    if not client or client.name ~= "deps_lsp" then return end
+    if event.event == "LspDetach" then
+      pending[event.buf] = nil
+      api.nvim_buf_clear_namespace(event.buf, ns, 0, -1)
+    elseif hints.enabled then
+      refresh(client, event.buf)
+    end
+  end,
+})
+
+local function refresh_all(client)
+  for buf in pairs(client.attached_buffers) do
+    refresh(client, buf)
+  end
+end
+
+function hints.on_toggle()
+  for _, client in ipairs(vim.lsp.get_clients { name = "deps_lsp" }) do
+    refresh_all(client)
+  end
 end
 
 -- 普通更新只显示行内提示，gl 和诊断列表仍能查看详情。其余诊断沿用全局样式和开关。
@@ -104,7 +169,11 @@ vim.lsp.config("deps_lsp", {
   capabilities = { workspace = { diagnostics = { refreshSupport = false } } },
   before_init = function(params) params.initializationOptions = options end,
   handlers = {
-    ["workspace/inlayHint/refresh"] = require("languages.hints").full_file("deps_lsp", update),
+    ["workspace/inlayHint/refresh"] = function(err, _, ctx)
+      local client = vim.lsp.get_client_by_id(ctx.client_id)
+      if not err and hints.enabled and client then refresh_all(client) end
+      return vim.NIL
+    end,
   },
   on_init = on_init,
 })
