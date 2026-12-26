@@ -6,7 +6,11 @@ local map = require "lib.map"
 map("n", "<Esc>", vim.fn.maparg("<C-l>", "n"), "Clear search and multicursors, refresh diffs")
 
 -- 普通和可视模式下用 Ctrl-S 按需保存整个文件，插入模式保留原生的函数签名提示。
-map({ "n", "x" }, "<C-s>", "<Cmd>update<CR>", "Save if changed")
+map({ "n", "x" }, "<C-s>", function()
+  if vim.bo.modified then return "<Cmd>update<CR>" end
+  require("ui.feedback").brief(vim.b.disk_conflict and "Disk conflict unresolved" or "No changes")
+  return ""
+end, "Save if changed", { expr = true })
 
 -- 缩进后重新选中原来的文本，便于连续调整。
 map("x", "<Tab>", ">gv", "Indent selection")
@@ -58,7 +62,13 @@ map("n", "@", function()
 end, "Replay last recorded macro")
 
 -- Space @ 保留原生回放入口：Space @a 指定宏，Space @@ 重复上次回放。
-map("n", "<leader>@", "@", "Replay specified macro")
+map("n", "<leader>@", function()
+  -- which-key 重放 y 前缀时，reg_executing() 可能已经清空。
+  local feedback = require "ui.feedback"
+  feedback.replaying = true
+  vim.schedule(function() feedback.replaying = false end)
+  return "@"
+end, "Replay specified macro", { expr = true })
 
 -- Space Space u 按需加载并开关内置撤销树，按 j/k 切换正文版本。
 map("n", "<leader><leader>u", "<Cmd>packadd nvim.undotree<CR><Cmd>Undotree<CR>", "Toggle undo tree")

@@ -1,5 +1,36 @@
 -- Git 行级改动。空启动和只编辑仓库外文件时不加载 Gitsigns。
 
+-- 当前版本即使 git apply 失败也可能发出 GitSignsChanged。核对插件重新读取的
+-- 索引对象后，再按未暂存行数的变化区分方向；不另外运行 Git。
+local function unstaged(buf)
+  local s = vim.b[buf].gitsigns_status_dict
+  if s and s.added then return s.added + s.changed + s.removed end
+end
+
+vim.api.nvim_create_autocmd("User", {
+  pattern = "GitSignsChanged",
+  callback = function(e)
+    local buf = vim.fn.bufnr(e.data.file)
+    local cache = package.loaded["gitsigns.cache"]
+    local entry = cache and cache.cache and cache.cache[buf]
+    if not (entry and entry.git_obj) then return end
+    local previous = entry.git_obj.object_name
+    local before, tick = unstaged(buf), vim.b[buf].changedtick
+    vim.defer_fn(function()
+      if cache.cache[buf] ~= entry or not vim.api.nvim_buf_is_loaded(buf) then return end
+      if entry.git_obj.object_name == previous then
+        return require("ui.feedback").brief "Git index change not confirmed"
+      end
+      local after = unstaged(buf)
+      local text = "Git index updated"
+      if before and after and before ~= after and tick == vim.b[buf].changedtick then
+        text = after < before and "Hunk staged" or "Hunk unstaged"
+      end
+      require("ui.feedback").brief(text)
+    end, 250)
+  end,
+})
+
 -- 只给 Gitsigns 接管的缓冲区绑定快捷键，保留 Neo-tree 自己的改动导航。
 local function on_attach(buf)
   local map = require "lib.map"

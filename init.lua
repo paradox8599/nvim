@@ -26,6 +26,9 @@ require "ui.prompts"
 -- 底部状态栏显示模式、文件、Git、诊断和位置信息。
 require "ui.statusline"
 
+-- 在操作位置短暂标出复制、粘贴、编辑和搜索结果。
+require "ui.operations"
+
 -- 顶部常驻文件栏，按缓冲区切换顺序排列。
 require "ui.tabline"
 

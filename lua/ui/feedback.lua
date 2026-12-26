@@ -25,6 +25,26 @@ local function notify(msg, level, opts)
 end
 vim.notify = notify
 
+-- 按键确认共用一行，不堆叠、不写入通知历史。
+function M.brief(text)
+  if M.replaying or vim.fn.reg_executing() ~= "" then return end
+  notify(text, levels.INFO, { id = "operation", timeout = 1100, history = false })
+end
+
+vim.api.nvim_create_autocmd("RecordingLeave", {
+  callback = function() M.brief("Recorded @" .. vim.v.event.regname) end,
+})
+-- MarkSet 也会在插件和宏设置标记时触发，只确认用户直接输入的 m 命令。
+vim.api.nvim_create_autocmd("CmdAtom", {
+  pattern = "normal",
+  callback = function(e)
+    local d = e.data
+    if d.cmd == "m" and d.keys == d.lhs and (d.cmdarg or ""):match "^%a$" then
+      M.brief("Mark " .. d.cmdarg .. " set")
+    end
+  end,
+})
+
 -- 无需等待的结果也可以在下次操作时收起。
 function M.message(text, level) return { id = notify(text, level), done = true } end
 

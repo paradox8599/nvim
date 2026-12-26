@@ -136,7 +136,7 @@ end
 
 -- 原生计数在普通移动后可能仍指向上一次匹配。位置或搜索条件变化时才重新统计。
 local last_search
-local function search_text()
+function M.search_count()
   if vim.v.hlsearch == 0 or vim.bo.buftype ~= "" then
     last_search = nil
     return ""
@@ -153,19 +153,26 @@ local function search_text()
     vim.o.smartcase,
     vim.o.maxsearchcount,
   }
-  if last_search and vim.deep_equal(key, last_search.key) then return last_search.text end
+  if last_search and vim.deep_equal(key, last_search.key) then
+    return last_search.text, last_search.exact
+  end
 
   local ok, count = pcall(vim.fn.searchcount, { recompute = true, timeout = 10 })
   local text = ""
   if ok and count.incomplete == 1 then
-    text = icons.search .. " ?/??"
+    text = "?/??"
   elseif ok and count.total and count.total > 0 then
     local function display(n) return n > count.maxcount and ">" .. count.maxcount or n end
     local total = count.incomplete == 2 and (">" .. count.maxcount) or display(count.total)
-    text = ("%s %s/%s"):format(icons.search, display(count.current), total)
+    text = ("%s/%s"):format(display(count.current), total)
   end
-  last_search = { key = key, text = text }
-  return text
+  last_search = { key = key, text = text, exact = ok and count.exact_match == 1 }
+  return text, last_search.exact
+end
+
+local function search_text()
+  local count = M.search_count()
+  return count ~= "" and icons.search .. " " .. count or ""
 end
 
 local function lsp_names()
