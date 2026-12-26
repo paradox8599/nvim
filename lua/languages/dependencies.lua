@@ -1,6 +1,7 @@
 -- deps-lsp 由系统提供。仅在依赖清单中联网查版本，不接管普通 JSON、TOML 或 YAML。
 if vim.fn.executable "deps-lsp" == 0 then return end
 local map = require "lib.map"
+local start = require "languages.start"
 
 local manifests = {}
 for _, name in ipairs {
@@ -29,8 +30,8 @@ for _, name in ipairs {
   manifests[name] = true
 end
 
-local function root_dir(buf, on_dir)
-  if vim.bo[buf].buftype ~= "" then return end
+local function root_dir(buf)
+  if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= "" then return end
   local path = vim.api.nvim_buf_get_name(buf)
   local name = vim.fs.basename(path)
   if not manifests[name] and not name:match "%.[cf]sproj$" and not name:match "%.vbproj$" then
@@ -39,7 +40,7 @@ local function root_dir(buf, on_dir)
   if path:find "://" then return end
   local root =
     vim.fs.root(buf, { ".git", "pnpm-workspace.yaml", "Cargo.lock", "go.work", "uv.lock" })
-  on_dir(root or vim.fs.dirname(path))
+  return root or vim.fs.dirname(path)
 end
 
 -- 服务会在“已是最新”的标记后附加版本号，即使标记为空也会显示。
@@ -59,6 +60,13 @@ end
 
 -- 普通更新只显示行内提示，gl 和诊断列表仍能查看详情。其余诊断沿用全局样式和开关。
 local function on_init(client)
+  -- :lsp restart 会另行排队，按旧缓冲区列表重新附着。在首次 didOpen 前剔除
+  -- 已关闭或改名的文档；此时还没有建立同步状态，也无需发送 didClose。
+  local enabled = vim.lsp.is_enabled "deps_lsp"
+  for buf in pairs(client.attached_buffers) do
+    if not enabled or root_dir(buf) ~= client.root_dir then client.attached_buffers[buf] = nil end
+  end
+  if not enabled then return client:stop() end
   -- 版本提示始终按全文请求，避免普通提示再按光标位置重复请求。
   client.server_capabilities.inlayHintProvider = nil
   -- v8 同时推送和响应诊断请求。只用推送，避免查询结果到达前留下 Unknown package。
@@ -88,7 +96,10 @@ local options = {
 vim.lsp.config("deps_lsp", {
   cmd = { "deps-lsp", "--stdio" },
   cmd_env = { RUST_LOG = "warn" },
-  root_dir = root_dir,
+  root_dir = function(buf)
+    local root = root_dir(buf)
+    if root then start(buf, "deps_lsp", root) end
+  end,
   -- 切换漏洞检查后也由服务重新推送诊断。
   capabilities = { workspace = { diagnostics = { refreshSupport = false } } },
   before_init = function(params) params.initializationOptions = options end,
@@ -102,6 +113,14 @@ vim.lsp.enable "deps_lsp"
 -- 总开关只停止 deps-lsp，保留其他语言服务及两项安全查询的会话偏好。
 map("n", "<leader>up", function()
   local enabled = not vim.lsp.is_enabled "deps_lsp"
+  if not enabled then
+    -- 退出握手期间旧客户端仍在列表里，先解除附着，避免快速重开时再次收到文档。
+    for _, client in ipairs(vim.lsp.get_clients { name = "deps_lsp", _uninitialized = true }) do
+      for buf in pairs(client.attached_buffers) do
+        vim.lsp.buf_detach_client(buf, client.id)
+      end
+    end
+  end
   vim.lsp.enable("deps_lsp", enabled)
   vim.notify("Dependency checks: " .. (enabled and "on" or "off"))
 end, "Toggle dependency checks")

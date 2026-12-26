@@ -10,31 +10,6 @@ vim.opt.pumborder = vim.o.winborder
 vim.opt.pumheight = 10
 vim.opt.pummaxwidth = 60
 
--- 使用主题的正文色、注释色和函数色，保留菜单自己的背景。
-local function colors()
-  local function get(name) return vim.api.nvim_get_hl(0, { name = name, link = false }) end
-  local normal, muted, accent = get "Normal", get "Comment", get "Function"
-  local menu, selected = get "Pmenu", get "PmenuSel"
-  local function paint(name, fg, bg, bold)
-    vim.api.nvim_set_hl(0, name, {
-      fg = fg.fg,
-      ctermfg = fg.ctermfg,
-      bg = bg.bg,
-      ctermbg = bg.ctermbg,
-      bold = bold,
-    })
-  end
-  paint("Pmenu", normal, menu)
-  paint("PmenuBorder", get "NonText", menu)
-  paint("PmenuSel", normal, selected, true)
-  paint("PmenuExtra", muted, menu)
-  paint("PmenuExtraSel", normal, selected)
-  paint("PmenuMatch", accent, menu, true)
-  paint("PmenuMatchSel", accent, selected, true)
-end
-colors()
-vim.api.nvim_create_autocmd("ColorScheme", { callback = colors })
-
 -- 复用 mini.icons 的类型配色。颜色候选保留 Neovim 自带的真实色块。
 ---@param item lsp.CompletionItem
 function M.item(item)

@@ -17,21 +17,22 @@ end
 
 -- 只在输入 # 时解析目标文件，不为补全打开新缓冲区。优先读取未保存的版本。
 local function anchors(path)
+  local headings = require "languages.markdown_headings"
   local source
   if path then
     if vim.filetype.match { filename = path } ~= "markdown" then return {} end
-    local buf = vim.fn.bufnr(path)
-    local loaded = buf > 0 and api.nvim_buf_is_loaded(buf)
-    if loaded then
+    local buf = headings.loaded_buffer(path)
+    if buf then
       if not vim.b[buf].ts_highlight then return {} end
+      source = buf
     else
       local stat = vim.uv.fs_stat(path)
       if not stat or stat.type ~= "file" or stat.size >= 256 * 1024 then return {} end
+      source = require("languages.markdown_project").read(path)
     end
-    source = require("languages.markdown_project").read(path, loaded and buf or nil)
   end
   local items = {}
-  for _, item in ipairs(require("languages.markdown_headings").anchors(source)) do
+  for _, item in ipairs(headings.anchors(source)) do
     if item.slug ~= "" then
       table.insert(items, { word = item.slug, menu = item.text, icase = 1 })
     end

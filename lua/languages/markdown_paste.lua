@@ -48,9 +48,25 @@ if ($image) {
   return { "xclip", "-selection", "clipboard", "-out", "-target", "image/png" }
 end
 
+-- 允许通过目录别名打开文档，但不通过 assets 链接把剪贴板内容写到其他地方。
+local function asset_dir(path)
+  local parent = assert(uv.fs_realpath(vim.fs.dirname(path)))
+  local dir = vim.fs.joinpath(parent, "assets")
+  local stat, err, code = uv.fs_lstat(dir)
+  if code == "ENOENT" then
+    local ok, reason, status = uv.fs_mkdir(dir, 493)
+    if not ok and status ~= "EEXIST" then error(reason, 0) end
+    stat, err = uv.fs_lstat(dir)
+  end
+  if not stat then error(err, 0) end
+  if stat.type ~= "directory" then
+    error("Expected a regular assets directory, not a link or file: " .. dir, 0)
+  end
+  return dir
+end
+
 -- 同一秒内多次粘贴时追加序号。独占创建文件，即使两个进程同时写入也不会覆盖旧图。
 local function save(dir, data)
-  if vim.fn.isdirectory(dir) == 0 then vim.fn.mkdir(dir, "p") end
   local stem = os.date "screenshot-%Y%m%d-%H%M%S"
   local index = 1
   while true do
@@ -73,8 +89,7 @@ end
 local function insert(path, row, data)
   local line = api.nvim_get_current_line()
   local indent = line:match "^%s*"
-  local dir = vim.fs.joinpath(vim.fs.dirname(path), "assets")
-  local name = save(dir, data)
+  local name = save(asset_dir(path), data)
   local text = indent .. "![Screenshot](assets/" .. name .. ")"
   local start = line == indent and row - 1 or row
   api.nvim_buf_set_lines(0, start, row, false, { text })

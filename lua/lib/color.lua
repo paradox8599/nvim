@@ -44,4 +44,15 @@ function M.terminal(rgb)
   return best
 end
 
+-- 同时设置真彩色和 256 色终端的前景、背景。
+function M.set(name, fg, bg, bold)
+  vim.api.nvim_set_hl(0, name, {
+    fg = fg,
+    bg = bg,
+    bold = bold,
+    ctermfg = M.terminal(fg),
+    ctermbg = M.terminal(bg),
+  })
+end
+
 return M

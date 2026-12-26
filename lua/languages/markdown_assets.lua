@@ -4,18 +4,33 @@ local link = require "languages.markdown_link"
 local project = require "languages.markdown_project"
 local M = {}
 
+-- 交给文件系统判断大小写和目录别名。不同卷上的 inode 可能相同。
+local function identity(path)
+  local stat = uv.fs_stat(path)
+  if not stat or stat.type ~= "file" then return end
+  if stat.ino == 0 or stat.ino >= 2 ^ 53 then return uv.fs_realpath(path) end
+  return ("%d:%d"):format(stat.dev, stat.ino)
+end
+
 -- 只列出当前文档旁 assets/ 的候选图片；其他 Markdown 文档有引用时排除。
 function M.unused()
   local dir = fs.joinpath(vim.fn.expand "%:p:h", "assets")
   if vim.fn.isdirectory(dir) == 0 then return vim.notify "No assets directory beside this file" end
   local candidates = {}
   for name, kind in fs.dir(dir) do
-    if kind == "file" and link.is_image(name) then candidates[fs.joinpath(dir, name)] = true end
+    if kind == "file" and link.is_image(name) then
+      local path = fs.joinpath(dir, name)
+      local key = identity(path)
+      if key then candidates[key] = path end
+    end
   end
   project.scan("]", function(doc)
-    link.references(doc, function(path) candidates[path] = nil end)
+    link.references(doc, function(path)
+      local key = identity(path)
+      if key then candidates[key] = nil end
+    end)
   end, function()
-    local files = vim.tbl_keys(candidates)
+    local files = vim.tbl_values(candidates)
     if #files == 0 then return vim.notify "No unreferenced images found" end
     table.sort(files)
     vim.ui.select(files, {
@@ -27,107 +42,114 @@ function M.unused()
   end)
 end
 
--- 执行前再次核对磁盘和缓冲区，不保存用户此前的编辑，不覆盖目标图片。
-local function apply(old, new, changes, root)
-  local base = assert(uv.fs_realpath(root))
-  for _, doc in ipairs(changes) do
-    -- 已打开的文档可能通过符号链接指向仓库外。
-    local file = uv.fs_realpath(doc.path)
-    if not file or not fs.relpath(base, file) then
-      error("Invalid document path: " .. doc.path, 0)
+-- 先在内存中拼好全文，按改写后的字节位置重新解析，逐个核对文档相对路径。
+local function prepare(doc, old, new)
+  local edits = {}
+  link.references(doc, function(path, node, raw)
+    if link.path_has_entity(node, raw) then
+      doc.skipped_entity = true
+      return
     end
-    local buf = vim.fn.bufadd(doc.path)
-    vim.fn.bufload(buf)
-    doc.buf = buf
-    local bo = vim.bo[buf]
-    if
-      not api.nvim_buf_is_loaded(buf)
-      or bo.modified
-      or bo.readonly
-      or not bo.modifiable
-      or vim.fn.filewritable(doc.path) ~= 1
-      or project.read(doc.path, buf) ~= doc.text
-      or project.read(doc.path) ~= doc.text
-    then
-      error("Save or reload this file first: " .. doc.path, 0)
+    if identity(path) ~= old then return end
+    if assert(uv.fs_lstat(path)).type == "link" then
+      error("Cannot safely rename a linked image: " .. path, 0)
     end
+    local row, col, first, last, stop, after = node:range(true)
+    table.insert(edits, {
+      row = row,
+      col = col,
+      last = last,
+      stop = stop,
+      first = first,
+      after = after,
+      text = link.renamed_destination(raw, fs.basename(new)),
+    })
+  end)
+  if #edits == 0 then return end
+  if doc.buf and (vim.bo[doc.buf].modified or vim.b[doc.buf].disk_conflict) then
+    error("Save or reload this file first: " .. doc.path, 0)
   end
-  -- 独占创建新图，全部文档写入成功后再移除旧名。中途写入失败时两种引用都有对应图片。
-  local original = assert(uv.fs_lstat(old))
-  assert(uv.fs_copyfile(old, new, { excl = true }))
-  for _, doc in ipairs(changes) do
-    vim.lsp.util.apply_text_edits(doc.edits, doc.buf, "utf-8")
-    api.nvim_buf_call(doc.buf, function() vim.cmd "silent noautocmd update" end)
+  if doc.stale then error("Reload this file first: " .. doc.path, 0) end
+  table.sort(edits, function(a, b) return a.first < b.first end)
+  local parts, targets, offset, delta = {}, {}, 0, 0
+  for _, edit in ipairs(edits) do
+    table.insert(parts, doc.text:sub(offset + 1, edit.first))
+    table.insert(parts, edit.text)
+    targets[edit.first + delta] = edit.text
+    delta = delta + #edit.text - (edit.after - edit.first)
+    offset = edit.after
   end
-  local current = assert(uv.fs_lstat(old))
-  if
-    current.ino ~= original.ino
-    or current.size ~= original.size
-    or not vim.deep_equal(current.mtime, original.mtime)
-  then
-    error("Image changed during rename; kept both copies", 0)
-  end
-  assert(uv.fs_unlink(old))
-  vim.notify("Renamed image: " .. fs.basename(new))
+  table.insert(parts, doc.text:sub(offset + 1))
+  doc.edits, doc.updated, doc.targets = edits, table.concat(parts), {}
+
+  -- 新图还未创建。保留解析到的完整路径，在确认后和删除旧图前再次核对。
+  link.references({ path = doc.path, text = doc.updated }, function(path, node, raw)
+    local _, _, first = node:start()
+    if targets[first] == raw and fs.basename(path) == fs.basename(new) then
+      targets[first] = nil
+      table.insert(doc.targets, path)
+    end
+  end)
+  if next(targets) then error("Cannot verify new image link in " .. doc.path, 0) end
+  return doc
 end
 
--- 只替换文件名，保留链接原来的相对目录、尖括号、查询参数、锚点和标题。
-local function rename(old, new)
-  local changes = {}
-  local name = link.encode_name(fs.basename(new))
+local function rename(old, new, original)
+  local changes, uncertain = {}, {}
+  local key = identity(old)
+  if not key then return vim.notify("Cannot read image: " .. old, vim.log.levels.ERROR) end
   project.scan("]", function(doc)
-    local edits = {}
-    link.references(doc, function(path, node, raw)
-      if path ~= old then return end
-      -- 只剥离末尾的尖括号，路径中可能有转义的 >。
-      local target, tail = raw:match "^([^?#]*)(.*)$"
-      if target:sub(1, 1) == "<" and tail == "" then
-        target, tail = target:sub(1, -2), ">"
-      end
-      local prefix = target:match "^.*/" or target:match "^<" or ""
-      local row, col, last, stop = node:range()
-      table.insert(edits, {
-        range = {
-          start = { line = row, character = col },
-          ["end"] = {
-            line = last,
-            character = stop,
-          },
-        },
-        newText = prefix .. name .. tail,
-      })
-    end)
-    if #edits > 0 then
-      if doc.buf and vim.bo[doc.buf].modified then error("Save changes first: " .. doc.path, 0) end
-      doc.edits = edits
-      table.insert(changes, doc)
-    end
-  end, function(root)
+    if prepare(doc, key, new) then table.insert(changes, doc) end
+    if doc.skipped_entity then table.insert(uncertain, doc.path) end
+  end, function(root, skipped)
     if #changes == 0 then return vim.notify "No Markdown references found" end
-    local prompt =
-      { "Rename " .. fs.basename(old) .. " to " .. fs.basename(new) .. "?", "Update and save:" }
+    local prompt = {
+      "Rename " .. fs.basename(old) .. " to " .. fs.basename(new) .. "?",
+      "Ignored files and files outside the project will not be updated.",
+      "Update and save:",
+    }
     for _, doc in ipairs(changes) do
       table.insert(prompt, fs.relpath(root, doc.path))
     end
-    if vim.fn.confirm(table.concat(prompt, "\n"), "&Rename\n&Cancel", 2) ~= 1 then return end
-    local ok, err = pcall(apply, old, new, changes, root)
-    if not ok then vim.notify("Image rename stopped: " .. tostring(err), vim.log.levels.ERROR) end
+    local keep = #skipped > 0 or #uncertain > 0
+    local buttons = "&Rename and remove old image\n&Keep old image too\n&Cancel"
+    if #skipped > 0 then
+      table.insert(prompt, "Some open files were excluded. Keep the old image for them:")
+      for _, path in ipairs(skipped) do
+        table.insert(prompt, fs.relpath(root, path))
+      end
+    end
+    if #uncertain > 0 then
+      table.insert(prompt, "Skipping paths with character references. Keep the old image for:")
+      for _, path in ipairs(uncertain) do
+        table.insert(prompt, fs.relpath(root, path))
+      end
+    end
+    if keep then buttons = "&Update and keep old image\n&Cancel" end
+    local choice = vim.fn.confirm(table.concat(prompt, "\n"), buttons, keep and 2 or 3)
+    if choice ~= 1 and (keep or choice ~= 2) then return end
+    local apply = require "languages.markdown_rename"
+    apply(old, new, original, changes, root, keep or choice == 2)
   end, true)
 end
 
 -- 限制为项目中的普通图片文件。输入新名称即可，扩展名不变。
 function M.rename()
-  local old = link.image_path()
-  if not old then return end
+  local path = link.image_path()
+  if not path then return end
+  local source = api.nvim_get_current_buf()
   local root = project.root()
-  local stat = uv.fs_lstat(old)
-  local base, file = uv.fs_realpath(root), uv.fs_realpath(old)
-  if not stat or stat.type ~= "file" or not base or not file or not fs.relpath(base, file) then
+  local stat = uv.fs_lstat(path)
+  local base, old = uv.fs_realpath(root), uv.fs_realpath(path)
+  if not stat or stat.type ~= "file" or not base or not old or not project.contains(base, old) then
     return vim.notify("Choose an image inside this project", vim.log.levels.WARN)
+  end
+  if stat.nlink > 1 then
+    return vim.notify("Cannot rename a hard-linked image: " .. old, vim.log.levels.WARN)
   end
   local ext = "." .. vim.fn.fnamemodify(old, ":e")
   vim.ui.input({ prompt = "Image name", default = vim.fn.fnamemodify(old, ":t:r") }, function(value)
-    if not value then return end
+    if not value or api.nvim_get_current_buf() ~= source or project.root() ~= root then return end
     local stem = vim.trim(value)
     if vim.endswith(stem, ext) then stem = stem:sub(1, -#ext - 1) end
     if stem == "" or stem:find '[%c/\\:*?"<>|]' or stem:match "[. ]$" then
@@ -138,7 +160,7 @@ function M.rename()
     if uv.fs_lstat(new) then
       return vim.notify("Image already exists: " .. stem .. ext, vim.log.levels.WARN)
     end
-    rename(old, new)
+    rename(old, new, stat)
   end)
 end
 

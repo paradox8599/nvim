@@ -1,21 +1,35 @@
 -- 标题搜索、链接跳转和补全共用标题解析，包含未保存的修改。
 local M = {}
 
+-- bufnr 默认允许部分匹配和通配符。恢复搜索与跨文档补全都只读取指定文件。
+function M.loaded_buffer(path)
+  if path == "" then return end
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) == path then
+      return buf
+    end
+  end
+end
+
 -- 标题搜索列表保留原文，锚点匹配时才处理大小写和标点。
-function M.items(text)
-  local buf = not text and vim.api.nvim_get_current_buf() or nil
-  local source = text or buf
-  local parser = text and vim.treesitter.get_string_parser(text, "markdown")
-    or vim.treesitter.get_parser(buf, "markdown")
+function M.items(source)
+  source = source or vim.api.nvim_get_current_buf()
+  local buf = type(source) == "number" and source or nil
+  local parser = buf and vim.treesitter.get_parser(buf, "markdown")
+    or vim.treesitter.get_string_parser(source, "markdown")
   local tree = parser:parse()[1]
   local query = assert(vim.treesitter.query.get("markdown", "headings"))
   local items = {}
   for id, heading in query:iter_captures(tree:root(), source) do
     local level = tonumber(query.captures[id]:sub(2))
     local node = heading:field("heading_content")[1] or heading:named_child(0)
-    -- 合并跨行标题，去掉井号式标题末尾可选的闭合标记。
-    local title = vim.trim(vim.treesitter.get_node_text(node, source)):gsub("%s+", " ")
-    if node:type() == "inline" then title = title:gsub(" #+$", "") end
+    -- 跨行处合成一个空格。行内连续空格只在显示时合并，锚点需要原来的数量。
+    local title = vim.trim(vim.treesitter.get_node_text(node, source))
+    if node:type() == "inline" then
+      title = title:gsub("%f[%s]%s+#+$", "")
+    elseif title:find "\n" then
+      title = table.concat(vim.tbl_map(vim.trim, vim.split(title, "\n")), " ")
+    end
     local container = heading:parent()
     while container and container:type() == "section" do
       container = container:parent()
@@ -24,7 +38,8 @@ function M.items(text)
     table.insert(items, {
       buf = buf,
       pos = { row + 1, 0 },
-      text = title,
+      text = title:gsub("%s+", " "),
+      raw_title = title,
       setext = heading:type() == "setext_heading",
       level = level,
       body = heading:end_() + 1,
@@ -171,14 +186,46 @@ function M.path()
   return item.path
 end
 
--- 常用 Markdown 标题锚点：保留中文和连字符，移除标点，空格转为连字符。
+-- 跳转和反向链接按同一规则比较锚点。每个空格各对应一个连字符。
+function M.normalize(fragment) return (vim.fn.tolower(fragment):gsub(" ", "-")) end
+
+-- rumdl MD051 使用链接文字（包括空图片说明）。下划线只在单词边界成对表示强调。
+local emphasis = [=[\k\@<!\(_\{1,2}\)\([^_[:space:]][^_]*\)\1\k\@!]=]
+local entities = { amp = "&", lt = "", gt = "", quot = "", apos = "", copy = "", nbsp = "" }
+
+local function plain_title(title)
+  local text = title:gsub("(%b[])%b[]", "%1"):gsub("%]%b()", "]")
+  -- 暂时保护转义和行内代码里的下划线。代码里的尖括号不构成 HTML 标签。
+  text = text:gsub("\\_", "\1"):gsub("(`+)(.-)%1", function(ticks, code)
+    local literal = code:gsub("_", "\1"):gsub("[<>]", "")
+    return ticks .. literal .. ticks
+  end)
+  if text:find "_" then text = vim.fn.substitute(text, emphasis, [[\2]], "g") end
+  return text:gsub("\1", "_"):gsub("<[^%s<>][^<>]*>", ""):gsub("&(%w+);", entities)
+end
+
+-- 独立的 & 两侧各留一格。去掉标点后不再修剪或合并空格：
+-- 「A & B」和「A !」分别是 a--b 和 a-。
+local function anchor(title)
+  local text = plain_title(title):gsub("%f[ ] +& +", "  ")
+  local chars = vim.fn.split(text, [[\zs]])
+  for i, char in ipairs(chars) do
+    if char:byte() < 128 then
+      if not char:find "[%w_ -]" then chars[i] = "" end
+    else
+      -- 保留中文等文字，排除空白、标点和表情（包括组合表情）。
+      local class = vim.fn.charclass(char)
+      if class == 0 or class == 1 or class == 3 then chars[i] = "" end
+    end
+  end
+  return M.normalize(table.concat(chars))
+end
+
 function M.anchors(source)
   local items = M.items(source)
   local used = {}
   for _, item in ipairs(items) do
-    local text = item.text:gsub("%[([^%]]+)%]%b()", "%1")
-    local plain = vim.fn.substitute(text, [[\%(\k\|[- ]\)\@!.]], "", "g")
-    local base = M.normalize(vim.trim(plain))
+    local base = anchor(item.raw_title)
     -- 同名标题依次追加 -1、-2，跳过已经用过的锚点。
     local slug = base
     while used[slug] do
@@ -186,13 +233,10 @@ function M.anchors(source)
       slug = base .. "-" .. used[base]
     end
     item.slug = slug
-    used[slug] = 0
+    if slug ~= "" then used[slug] = 0 end
   end
   return items
 end
-
--- 跳转和反向链接按同一规则比较锚点。
-function M.normalize(fragment) return (vim.fn.tolower(fragment):gsub("%s+", "-")) end
 
 function M.find(fragment)
   if vim.bo.filetype ~= "markdown" or not vim.b.ts_highlight then return end

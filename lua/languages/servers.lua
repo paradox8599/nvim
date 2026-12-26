@@ -1,5 +1,6 @@
 -- 预设管理的语言服务。默认包名与服务名相同，命令名默认与包名相同。
--- project_bin 表示上游支持工作区内的 node_modules/.bin；external_format 表示始终由预设接管格式化。
+-- requires 是安装前提；companion 可以并行安装，只在启动时检查。
+-- project_bin 从文件向上查找 node_modules/.bin；external_format 表示始终由预设接管格式化。
 return {
   -- Lua 和 Python。
   lua_ls = { package = "lua-language-server", external_format = true },
@@ -34,7 +35,7 @@ return {
   yamlls = { package = "yaml-language-server", project_bin = true, external_format = true },
 
   -- Web 服务。vtsls 只为 Vue 的脚本提供 TypeScript 插件支持。
-  tsc = { external_format = true },
+  tsc = { project_bin = true, external_format = true },
   denols = { package = "deno" },
   biome = { project_bin = true },
   eslint = { package = "eslint-lsp", cmd = "vscode-eslint-language-server", project_bin = true },
@@ -42,8 +43,8 @@ return {
   html = { package = "html-lsp", cmd = "vscode-html-language-server", project_bin = true },
   cssls = { package = "css-lsp", cmd = "vscode-css-language-server", project_bin = true },
   tailwindcss = { package = "tailwindcss-language-server", project_bin = true },
-  vue_ls = { package = "vue-language-server" },
-  vtsls = {},
+  vue_ls = { package = "vue-language-server", companion = "vtsls" },
+  vtsls = { companion = "vue-language-server" },
   svelte = { package = "svelte-language-server", cmd = "svelteserver", project_bin = true },
   astro = { package = "astro-language-server", cmd = "astro-ls", project_bin = true },
 }

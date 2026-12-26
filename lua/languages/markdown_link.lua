@@ -6,6 +6,22 @@ local M = {}
 -- 图片预览、跳转和批量重命名共用 Markdown 的转义规则。
 function M.unescape(raw) return (raw:gsub("^<(.*)>$", "%1"):gsub("\\(%p)", "%1")) end
 
+-- URL 解码不处理 Markdown 字符实体。只检查路径；查询或锚点里的实体可原样保留。
+-- 由语法树区分实体与反斜杠转义的 &，数字实体的 & 在其自身的 # 之前。
+function M.path_has_entity(node, raw)
+  if not raw:find "&" then return false end
+  local _, _, start = node:start()
+  local stop = raw:find "[?#]" or #raw + 1
+  for child in node:iter_children() do
+    local _, _, first = child:start()
+    if first - start + 1 >= stop then break end
+    if child:type() == "entity_reference" or child:type() == "numeric_character_reference" then
+      return true
+    end
+  end
+  return false
+end
+
 -- 补全和图片改名共用路径段编码。保留中文，转义可能截断 Markdown 链接的括号等标点。
 function M.encode_name(name)
   return (name:gsub("[^%w%._~%-%128-\255]", function(c) return ("%%%02X"):format(c:byte()) end))
@@ -13,6 +29,18 @@ end
 
 -- 本地文件没有查询参数。先拆分再解码，保留文件名中的 %3F 和 %23。
 local function local_target(url) return url:match "^[^?#]*", url:match "#(.*)$" end
+
+-- 先解码整个目录再按段编码，兼容 assets%2Fold.png。标题在语法节点以外。
+function M.renamed_destination(raw, name)
+  local angled = raw:sub(1, 1) == "<" and raw:sub(-1) == ">"
+  local body = angled and raw:sub(2, -2) or raw
+  local tail = body:match "(\\?[?#].*)$" or ""
+  local path = vim.uri.decode(local_target(M.unescape(raw)))
+  if vim.fn.has "win32" == 1 then path = path:gsub("\\", "/") end
+  local prefix = (path:match "^.*/" or ""):gsub("[^/]+", M.encode_name)
+  local target = prefix .. M.encode_name(name) .. tail
+  return angled and "<" .. target .. ">" or target
+end
 
 -- 只查正文的行内语法树，排除行内代码和围栏中的 Markdown 示例。
 local function destination(kind)
@@ -30,7 +58,11 @@ local function destination(kind)
       for child in node:iter_children() do
         if child:type() == "link_destination" then
           -- 尖括号允许路径中有空格，反斜杠可转义括号等标点。
-          return M.unescape(ts.get_node_text(child, 0))
+          local raw = ts.get_node_text(child, 0)
+          if kind == "image" and M.path_has_entity(child, raw) then
+            return nil, "Cannot resolve character references in this image path"
+          end
+          return M.unescape(raw)
         end
       end
     end
@@ -97,8 +129,8 @@ function M.references(doc, visit)
         local src, fragment = local_target(url)
         local path = doc.path
         if src ~= "" then
+          -- 先由文件系统解析目录别名和 ..，提前折叠可能指向另一个文件。
           path = vim.fs.abspath(vim.uri.decode(src), { cwd = vim.fs.dirname(doc.path) })
-          path = vim.fs.normalize(path, { expand_env = false })
         end
         visit(path, node, raw, fragment)
       end
@@ -127,7 +159,7 @@ function M.backlinks(section)
   require("languages.markdown_project").pick(title, "]", function(doc, items)
     if not anchor and doc.path == target then return end
     M.references(doc, function(path, node, _, fragment)
-      if path ~= target then return end
+      if vim.fs.normalize(path, { plain = true }) ~= target then return end
       if anchor and (not fragment or headings.normalize(vim.uri.decode(fragment)) ~= anchor) then
         return
       end
@@ -149,9 +181,12 @@ local formats = { "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "heic", "t
 function M.is_image(path) return vim.tbl_contains(formats, vim.fn.fnamemodify(path, ":e"):lower()) end
 
 function M.image_path()
-  local src = vim.b.ts_highlight and destination "image"
+  local src, err
+  if vim.b.ts_highlight then
+    src, err = destination "image"
+  end
   if not src or src:match "^%a[%w+.-]*:" or src:match "^//" then
-    vim.notify "Place the cursor on a local Markdown image"
+    vim.notify(err or "Place the cursor on a local Markdown image")
     return
   end
   local file = local_target(src)
@@ -164,7 +199,7 @@ function M.image_path()
     vim.notify("Cannot read image: " .. path, vim.log.levels.WARN)
     return
   end
-  return vim.fs.normalize(path, { expand_env = false })
+  return path
 end
 
 -- 仅按键时预览当前本地图片。不为滚动文档下载远程资源，也不读取普通链接。

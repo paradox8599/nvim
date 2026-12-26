@@ -94,11 +94,9 @@ function M.markdown(dir, buf)
   return { format = "rumdl" }
 end
 
--- 检查器从工作区根目录的 node_modules/.bin 启动。没有本地命令时以配置所在目录为根。
-local function linter(buf, tools, name, config)
-  local spec = require("languages.servers")[name]
-  local _, root = require("languages.node").command(buf, spec.cmd or name)
-  tools.lint, tools.lint_root = name, root or vim.fs.dirname(config)
+-- 子项目可以共用仓库里的检查器，仍以各自的配置目录为工作区。
+local function linter(tools, name, config)
+  tools.lint, tools.lint_root = name, vim.fs.dirname(config)
 end
 
 -- Web 格式化优先服从最近的项目配置。
@@ -118,9 +116,7 @@ local function web(ctx, default)
   end
   if not ok or type(config) ~= "table" then config = {} end
   local tools = {}
-  if vim.tbl_get(config, "linter", "enabled") ~= false then
-    linter(ctx.buf, tools, "biome", biome)
-  end
+  if vim.tbl_get(config, "linter", "enabled") ~= false then linter(tools, "biome", biome) end
   if vim.tbl_get(config, "formatter", "enabled") ~= false then
     tools.format = "biome"
   elseif prettier then
@@ -153,7 +149,7 @@ local function script(ctx, default)
       ".eslintrc.yaml",
     })
     if lint then
-      linter(ctx.buf, tools, vim.fs.basename(lint):find "oxlint" and "oxlint" or "eslint", lint)
+      linter(tools, vim.fs.basename(lint):find "oxlint" and "oxlint" or "eslint", lint)
     end
   end
   return tools
@@ -223,7 +219,7 @@ local function typescript(dir, buf)
     "bun.lockb",
   })
   if marker and vim.startswith(vim.fs.basename(marker), "deno.") then
-    return { server = "denols" }
+    return { server = "denols", root = vim.fs.dirname(marker) }
   end
   local tools = script(ctx, "prettier")
   tools.server = "tsc"

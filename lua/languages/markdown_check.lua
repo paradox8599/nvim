@@ -99,9 +99,17 @@ return function()
   -- 使用其他格式化器的项目也能按需安装 rumdl，不改变格式化选择。
   local manager = require "languages.manager"
   if vim.fn.executable "rumdl" == 1 then return check(buf, path) end
+  -- 等待安装时合并同一文档的重复按键。失败后再次按键可重试。
+  running[buf] = true
   manager.install("rumdl", function(ok)
-    if ok and api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype == "markdown" then
-      check(buf, api.nvim_buf_get_name(buf))
+    running[buf] = nil
+    if
+      ok
+      and api.nvim_buf_is_loaded(buf)
+      and vim.bo[buf].filetype == "markdown"
+      and api.nvim_buf_get_name(buf) == path
+    then
+      check(buf, path)
     end
-  end)
+  end, { retry = true })
 end

@@ -95,9 +95,18 @@ api.nvim_create_autocmd("FileChangedShell", {
       "&Keep edits\n&Reload disk (discard edits)\n&Diff",
       1
     )
+    -- 撤销到上次保存的位置也会清除 modified，磁盘上的冲突仍然存在。
+    vim.b[event.buf].disk_conflict = true
     vim.v.fcs_choice = choice == 2 and "reload" or ""
     -- FileChangedShell 期间不能切换缓冲区，目标也不一定是当前文件。
     if choice == 3 then vim.schedule(function() compare(event.buf) end) end
+  end,
+})
+
+-- 只有实际重新读取或保存了当前文件，才能确认冲突已经处理。
+api.nvim_create_autocmd({ "BufReadPost", "BufWritePost" }, {
+  callback = function(event)
+    if event.match == api.nvim_buf_get_name(event.buf) then vim.b[event.buf].disk_conflict = nil end
   end,
 })
 

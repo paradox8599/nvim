@@ -3,9 +3,9 @@ local conform = require "conform"
 local node = require "languages.node"
 
 -- 只替换可执行文件的查找方式，保留 Conform 的参数和项目配置识别。
-for _, name in ipairs { "prettier", "biome" } do
+for _, name in ipairs(node.formatters) do
   conform.formatters[name] = {
-    command = function(_, ctx) return (node.command(ctx.buf, name)) end,
+    command = function(_, ctx) return node.command(ctx.buf, name) end,
   }
 end
 

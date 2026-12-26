@@ -1,43 +1,58 @@
-# Neovim · native
+# Neovim
 
-以 Neovim 0.13 为基础的个人配置，日常用于 Markdown 和代码编辑。插件由 lazy.nvim 管理；补全、诊断、语言服务和撤销树都用 Neovim 自带的功能。`native` 分支可以与 `main` 上的 AstroNvim 并行使用。
+以 Neovim 0.13 为基础的个人配置，日常用于 Markdown 和代码编辑。插件由 lazy.nvim 管理；补全、诊断、语言服务和撤销树都用 Neovim 自带的功能。
+
+当前配置在默认分支 `main`，旧版 AstroNvim 保留在 `astronvim` 分支。
 
 ## 第一次启动
 
 准备 **Neovim 0.13+** 和 **Git**，确认 `nvim --version` 和 `git --version` 能运行。建议终端使用 Nerd Font，以便显示文件图标和诊断标记。首次安装需能访问 GitHub。
 
+下面的命令假设目标目录尚不存在。如果已有其他 Neovim 配置，请用后面的并行安装方式。
+
 ### macOS、Linux、WSL
 
-下面假设目标目录尚不存在。`nn` 只为这次启动设置 `NVIM_APPNAME`，配置、插件、Mason 工具、状态和缓存均与普通 `nvim` 分开。
-
 ```sh
-git clone --branch native https://github.com/paradox8599/nvim.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim-new"
-alias nn='NVIM_APPNAME=nvim-new nvim'
-nn
+git clone https://github.com/paradox8599/nvim.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+nvim
 ```
-
-将 `alias` 那行加入 `~/.zshrc` 或 `~/.bashrc` 即可长期使用。已有 `nvim-new` 工作树时，只需设置别名。
 
 ### Windows PowerShell
 
 ```powershell
 $base = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { $env:LOCALAPPDATA }
-git clone --branch native https://github.com/paradox8599/nvim.git (Join-Path $base 'nvim-new')
+git clone https://github.com/paradox8599/nvim.git (Join-Path $base 'nvim')
+nvim
+```
+
+### 与现有配置并行使用
+
+将上面克隆命令的目标目录名从 `nvim` 改为 `nvim-new`，然后用 `nn` 启动。
+`NVIM_APPNAME` 会隔离配置、插件、Mason 工具、状态和缓存。
+
+在 `~/.zshrc` 或 `~/.bashrc` 中加入：
+
+```sh
+alias nn='NVIM_APPNAME=nvim-new nvim'
+```
+
+PowerShell 用户在 `$PROFILE` 中加入：
+
+```powershell
 function nn {
     $old = $env:NVIM_APPNAME
     try { $env:NVIM_APPNAME = 'nvim-new'; nvim @args }
     finally { $env:NVIM_APPNAME = $old }
 }
-nn
 ```
 
-将 `function nn { ... }` 整段加入 `$PROFILE` 可在新终端中复用。WSL 中运行 Linux 版 Neovim 时，用上面的 Shell 命令。
+新开终端后，将下面示例中的 `nvim` 命令换成 `nn`。
 
 ### 确认环境
 
 1. 首次启动自动安装 [锁文件](lazy-lock.json) 指定的 lazy.nvim 和插件。安装中断时，重新启动会重试。用 `:Lazy` 查看进度和失败原因。
-2. 执行 `:checkhealth config`，按实际需要补齐工具。若启动卡在插件安装前，先从终端运行 `nn -u NONE "+checkhealth config"`，跳过 `init.lua`。不要加 `--clean`，它会跳过配置目录。
-3. 用 `:echo stdpath('config')` 确认配置目录。在该目录运行 `nn README.md` 打开本文，试试 `Space fs` 查标题、`Space fk` 查映射、`Space fn` 回看通知。
+2. 执行 `:checkhealth config`，按实际需要补齐工具。若启动卡在插件安装前，先从终端运行 `nvim -u NONE "+checkhealth config"`，跳过 `init.lua`。不要加 `--clean`，它会跳过配置目录。
+3. 用 `:echo stdpath('config')` 确认配置目录。在该目录运行 `nvim README.md` 打开本文，试试 `Space fs` 查标题、`Space fk` 查映射、`Space fn` 回看通知。
 
 ## 插件版本
 
@@ -76,7 +91,8 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | WSL | WSLg 下可用 `wl-clipboard`，也可用 `win32yank.exe` | 读取 Windows 宿主剪贴板，要求开启互操作并能找到 `powershell.exe`，不会回退到 WSLg |
 
 - `Space mi` 在支持 Kitty 图形协议的终端中预览本地图片。非 PNG 格式建议装 ImageMagick，Windows 请确认 `magick` 可用，系统自带的 `convert.exe` 不是图片转换器。终端不支持预览时交给系统默认应用。
-- Windows 也请用 `assets/shot.png` 这样的相对链接。补全不处理盘符路径，反斜杠形式的目录前缀在 `Space mr` 改名时可能丢失。
+- 截图只写入文档旁的普通 `assets/` 目录。若 `assets` 是符号链接，粘贴会停止。
+- Windows 也请用 `assets/shot.png` 这样的相对链接。补全不处理盘符路径。
 
 ## 常用操作
 
@@ -87,7 +103,8 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | 按键 | 操作 |
 | --- | --- |
 | `j` / `k` | 按屏幕行移动。`gj` / `gk` 和 `5j` / `5k` 按实际行移动，`dj` 等操作保持原义 |
-| `Tab` / `Shift-Tab` / `Ctrl-^` | 下一个、上一个、最近使用的缓冲区。终端能区分 `Ctrl-i` 和 `Tab` 时，`Ctrl-i` 仍可向前跳转 |
+| `Tab` / `Shift-Tab` | 下一个、上一个缓冲区。终端能区分 `Ctrl-i` 和 `Tab` 时，`Ctrl-i` 仍可向前跳转 |
+| `Space k` / `Ctrl-^` | 切回当前窗口上一个缓冲区，连续按可在两个缓冲区间来回切换 |
 | 选中后 `Tab` / `Shift-Tab` | 增加 / 减少缩进，保留选区 |
 | `Ctrl-h/j/k/l` | 切换分屏；在 Herdr 内到达边界时，尝试切到相邻面板 |
 | `Ctrl-s` / `Space c` | 有改动才保存 / 关闭缓冲区并保留分屏 |
@@ -116,6 +133,11 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space tl` / `Space tm` | 打开 Lazy 插件管理 / Mason 语言工具管理 |
 | `Space tw` / `Space td` / `Space tb` | 开关 Yazi、Lazydocker、bottom 浮动终端 |
 
+`Space br` 仅改名时保留原文件字节。使用系统的原子改名接口，目标已存在时不会覆盖。
+需要 LuaJIT 和相应的系统、文件系统支持；缺少支持时会停止并提示原因。
+如果磁盘内容已在外部改变，选择保留编辑后即使撤销到未修改状态，也需先解决冲突。
+可用 `Space bd` 对比，再用 `:write` 保存当前内容，或用 `:edit!` 放弃编辑并重新读取磁盘。
+
 ### 语法跳转和文本对象
 
 只绑定当前语言支持的 Tree-sitter 对象。小写跳到开头，大写跳到结尾，`]` 向后找，`[` 向前找。跳转支持普通模式、可视模式和操作符等待模式。
@@ -139,6 +161,10 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 阅读时渲染全文，插入模式只展开当前块的源码。`Space um` 切换所有 Markdown 文档的渲染。输入本地链接时用 `/` 进入目录、`#` 补全标题。
 
+标题锚点保留标点两侧的空格，例如 `A & B` 对应 `#a--b`，`A B` 对应 `#a-b`。
+按 `Space f Enter` 恢复标题搜索时，会重新读取原文档，优先使用未保存的内容。
+用 `:saveas` 另存后仍搜索原文件，用 `Space br` 改名后则跟随新路径。
+
 | 按键 | 操作 |
 | --- | --- |
 | `Enter` / `o` | 普通模式回车跟随链接；插入模式行尾回车或普通模式 `o` 续写列表和引用，空项退出 |
@@ -152,7 +178,15 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space mw` | 字数与阅读时间 |
 | 选中后 `Space mb` / `mi` / `ms` / `mc` / `ml` | 依次为粗体、斜体、删除线、行内代码、用剪贴板网址创建链接。每组都以空格开头 |
 
-项目扫描从 Git 根目录开始，仓库外从当前文档目录开始。扫描遵守忽略规则，图片改名前请核对列出的文档；项目外的引用不会自动更新。
+项目扫描从 Git 根目录开始，仓库外从当前文档目录开始。已保存的文件遵守忽略规则，
+即使已打开也一样。扫描会读取未保存的编辑，图片改名前需要先保存涉及的文档。
+
+`Space mr` 只更新确认列表里的文档。忽略文件和项目外的引用不会更新，
+不确定时可选择保留旧图。如果有打开的文档被排除，或扫描到路径中含有 `&#46;` 等
+字符引用的本地链接，继续操作会保留旧图，含字符引用的路径不改写。
+图片或待写入的文档有多个硬链接时会停止改名。
+批量写入中途失败时，按 `Space fn` 查看已保存的文件和原文备份路径。
+临时备份可能被系统清理，请及时对比恢复。
 
 ### 代码与 Git
 
@@ -173,6 +207,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 - `:lua vim.print(vim.b.language_tools)` 查看当前文件的预设结果。实际连接的服务用 `:checkhealth vim.lsp` 查看。
 - `Space lf` 或 `:Format` 手动格式化，保存时不会触发。右下角显示工具名、是否有改动或失败原因。每次只使用一个格式化器；未指定外部工具且未禁用时，可使用语言服务的格式化能力。
 - `:Mason` 浏览、安装或更新工具，`:LspInstall` 选择语言服务。自动安装失败时看 `:MasonLog`，修好依赖后在 `:Mason` 重试。语法解析器独立管理，查看 `:TSLog`。
+- `Space mc` 会等待 rumdl 安装完成，再检查 Markdown 链接。安装失败后可再次按键重试。
 - 文件达到 10,000 行或 256 KiB 时跳过 Tree-sitter 高亮和自动配对。Markdown 保留普通缩进线，关闭当前作用域高亮；括号只做同行配对，检查嵌入语言时只解析光标附近的行。
 
 | 文件或项目 | 选择规则 |
@@ -180,7 +215,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | Markdown | 默认 rumdl。最近的配置优先，同目录按 rumdl、mdformat、Prettier 排序。手动查链接仍用 rumdl |
 | Lua | LuaLS 提供语言服务，StyLua 格式化 |
 | Python | 默认 ty 做类型分析，Ruff 检查和格式化。识别 BasedPyright、Pyrefly、Pyright 和 Black 的项目配置 |
-| JS、TS、JSX、TSX | TypeScript 7 提供语言服务，默认 Prettier。检查按项目选 Biome、Oxlint 或 ESLint。Deno 项目交给 Deno |
+| JS、TS、JSX、TSX | 从文件所在目录向上选择最近的 TypeScript 7+，再查 PATH。默认 Prettier，检查按项目选 Biome、Oxlint 或 ESLint。仅有 `deno.lock` 也能识别 Deno 项目 |
 | Vue、Svelte、Astro | 识别框架依赖或配置后才启动对应服务。Vue 额外用 vtsls 支持脚本；识别到 Tailwind 时再加载对应服务 |
 | HTML、CSS、SCSS、Less、GraphQL | HTML 和样式文件有对应语言服务；GraphQL 只按项目选 Web 工具。SCSS、Less 不交给 Biome |
 | JSON、JSONC、YAML | jsonls / yamlls 提供结构补全和校验。JSON 按 Web 配置选格式化器，YAML 仅在项目指定 Prettier 时格式化 |
@@ -231,4 +266,21 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | [after/ftplugin/markdown.lua](after/ftplugin/markdown.lua) | Markdown 局部映射和文件类型切换时的清理 |
 | [queries/markdown](queries/markdown) 与 [after/queries/markdown](after/queries/markdown) | 标题、折叠与高亮规则 |
 
-修改 Lua 配置后可在仓库根目录运行 `stylua --check --verify init.lua lua after`。若 StyLua 只由 Mason 安装，它所在的目录未必在外部终端的 `PATH` 中。
+修改 Lua 配置后可在仓库根目录运行 `stylua --check --verify init.lua lua after tests`。若 StyLua 只由 Mason 安装，它所在的目录未必在外部终端的 `PATH` 中。
+
+### 回归测试
+
+在仓库根目录运行，使用临时文件和本地模拟语言服务。Markdown 测试需要
+`markdown` 和 `markdown_inline` 解析器，图片测试还需要 `rg`。
+Node 测试使用 POSIX Shell 模拟不同版本的可执行文件。
+
+```sh
+(
+  for test in tests/*.lua; do
+    nvim -u NONE -i NONE -n --headless -l "$test" || exit 1
+  done
+)
+```
+
+升级 Neovim 后建议先运行 `tests/lsp.lua`。它检查重新连接后是否仍同步编辑，以及改名后保存、
+重载时使用的文件路径。针对 0.13.0 的兼容处理集中在 [documents.lua](lua/languages/documents.lua)。

@@ -116,6 +116,83 @@ function M.after(event)
   end
 end
 
+local function unchanged(path, before)
+  local after = vim.uv.fs_lstat(path)
+  return after
+    and after.type == "file"
+    and before.dev == after.dev
+    and before.ino == after.ino
+    and before.size == after.size
+    and vim.deep_equal(before.mtime, after.mtime)
+end
+
+-- :file 保留缓冲区和撤销树，但下次 :write 会报 E13。让一次空的 BufWriteCmd
+-- 确认新路径；acwrite 保证即使自动命令被禁用也不会退回写盘。
+local function set_name(buf, path, before)
+  vim.cmd("silent keepalt file " .. vim.fn.fnameescape(path))
+  if vim.api.nvim_get_current_buf() ~= buf or vim.api.nvim_buf_get_name(buf) ~= path then
+    error "Buffer changed"
+  end
+  -- BufFilePre/Post 可能耗时。文件已被替换时保留 E13，防止下次保存覆盖外部内容。
+  if not unchanged(path, before) then error("File changed during buffer rename", 0) end
+  -- 新的 ftplugin 也可能接管写入。不能让其他写入处理器（如 *.shada）一起执行。
+  for _, cmd in ipairs(vim.api.nvim_get_autocmds { event = "BufWriteCmd" }) do
+    local target = cmd.pattern:find "/" and path or vim.fs.basename(path)
+    if
+      cmd.buf == buf
+      or (not cmd.buflocal and vim.fn.match(target, vim.fn.glob2regpat(cmd.pattern)) >= 0)
+    then
+      error "File uses a custom write handler"
+    end
+  end
+
+  local id = vim.api.nvim_create_autocmd("BufWriteCmd", { buffer = buf, callback = function() end })
+  vim.cmd "noautocmd setlocal buftype=acwrite"
+  local ok, err = pcall(vim.cmd.write, { bang = true })
+  vim.cmd "noautocmd setlocal buftype="
+  vim.api.nvim_del_autocmd(id)
+  if not ok then error(err) end
+end
+
+local function rename(buf, from, to, before)
+  local move = require "languages.rename_noreplace"
+  local moved, reason = move(from, to)
+  if not moved then return nil, reason end
+  -- 原子改名保证不覆盖目标，但不能指定源文件的版本。不要接管或回滚外部替换的文件。
+  if not unchanged(to, before) then return nil, "File moved but changed; check " .. to end
+  local ok, err = pcall(set_name, buf, to, before)
+  if not ok then
+    if not unchanged(to, before) then return nil, err .. "\nCheck changed file at " .. to end
+    local restored, why = move(to, from)
+    if not restored then
+      return nil, err .. "\nCould not restore " .. to .. " to " .. from .. ": " .. why
+    end
+    if vim.api.nvim_buf_is_loaded(buf) then
+      local reset, detail = pcall(vim.api.nvim_buf_call, buf, function()
+        if vim.api.nvim_buf_get_name(buf) == to then set_name(buf, from, before) end
+      end)
+      if not reset then return nil, err .. "\nCould not reset buffer: " .. detail end
+    end
+    return nil, err
+  end
+  local undo = vim.fn.undofile(from)
+  if vim.uv.fs_stat(undo) and not move(undo, vim.fn.undofile(to)) then
+    vim.notify("Could not move undo file", vim.log.levels.WARN)
+  end
+  return true
+end
+
+-- 等待用户确认时也可能发生外部修改。即使已经撤销到未修改状态，冲突仍需明确处理。
+local function ready(buf, path)
+  if vim.api.nvim_get_current_buf() ~= buf or vim.api.nvim_buf_get_name(buf) ~= path then return end
+  vim.cmd.checktime { args = { tostring(buf) } }
+  if not vim.b[buf].disk_conflict then return true end
+  vim.notify(
+    "Resolve disk changes first: :write to save edits or :edit! to reload",
+    vim.log.levels.WARN
+  )
+end
+
 -- 只改当前文件的名称。移动目录仍交给 Neo-tree，避免误把输入当成路径。
 function M.current()
   local buf = vim.api.nvim_get_current_buf()
@@ -140,38 +217,35 @@ function M.current()
       return vim.notify("File already exists: " .. value, vim.log.levels.WARN)
     end
 
-    -- 原生 rename 会用 :saveas 更新缓冲区和撤销历史，写入前先确认未保存的修改。
-    vim.cmd.checktime { args = { tostring(buf) } }
+    if not ready(buf, from) then return end
     if vim.bo[buf].modified then
       if vim.fn.confirm("Save changes before renaming?", "&Save\n&Cancel", 2) ~= 1 then return end
-      vim.cmd.write()
+      if not ready(buf, from) then return end
+      local saved, err = pcall(vim.cmd.write)
+      if not saved then return vim.notify(tostring(err), vim.log.levels.ERROR) end
     end
     local before = vim.uv.fs_lstat(from)
     if not before or before.type ~= "file" or vim.bo[buf].modified then return end
+    local tick = vim.b[buf].changedtick
     local event = { source = from, destination = to }
     M.before(event)
     -- 等待语言服务时磁盘或编辑内容可能变化，不用旧内容覆盖新版本。
-    local after = vim.uv.fs_lstat(from)
     if
-      not after
-      or before.ino ~= after.ino
-      or before.size ~= after.size
-      or not vim.deep_equal(before.mtime, after.mtime)
+      not unchanged(from, before)
       or not vim.api.nvim_buf_is_loaded(buf)
       or vim.api.nvim_buf_get_name(buf) ~= from
+      or vim.api.nvim_get_current_buf() ~= buf
+      or vim.b[buf].changedtick ~= tick
+      or vim.b[buf].disk_conflict
       or vim.bo[buf].modified
       or vim.uv.fs_lstat(to)
+      or vim.fn.bufloaded(to) == 1
     then
       return vim.notify("File changed, rename cancelled", vim.log.levels.WARN)
     end
-    local ok, err = pcall(vim.lsp.util.rename, from, to)
+    local ok, err = rename(buf, from, to, before)
     if not ok then return vim.notify("Rename failed: " .. tostring(err), vim.log.levels.ERROR) end
-    -- 目标冲突时原生函数也会正常返回，核对实际文件名后才更新引用。
-    if vim.api.nvim_buf_get_name(buf) ~= to then return end
     M.after(event)
-    -- 改扩展名后重新匹配文件类型，切换语法高亮和语言服务。
-    local ft = vim.filetype.match { buf = buf }
-    if ft and ft ~= vim.bo[buf].filetype then vim.bo[buf].filetype = ft end
     vim.notify("Renamed to " .. value)
   end)
 end

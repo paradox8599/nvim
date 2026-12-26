@@ -20,7 +20,7 @@ local function startup()
     health.ok("Git: " .. git)
   end
   if fn.filereadable(vim.fs.joinpath(fn.stdpath "config", "lazy-lock.json")) == 0 then
-    health.warn("Missing lazy-lock.json", "Restore the lockfile from the native branch.")
+    health.warn("Missing lazy-lock.json", "Restore lazy-lock.json from the same config revision.")
   end
 end
 

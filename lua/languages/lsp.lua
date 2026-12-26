@@ -1,7 +1,8 @@
--- 按文件限制语言服务器，沿用 nvim-lspconfig 的启动参数和工作区识别。
+-- 按文件选择语言服务。项目内的 Node 命令由预设解析，其他服务沿用上游配置。
 
 local servers = require "languages.servers"
 local node = require "languages.node"
+local start = require "languages.start"
 
 -- 向服务声明支持文件改名前的引用更新请求和改名后的通知，移动文件也使用同一协议。
 vim.lsp.config("*", {
@@ -51,14 +52,6 @@ vim.lsp.config("yamlls", {
   before_init = load_schemas "yaml",
 })
 
--- 使用安装检查选中的 TypeScript 7 命令，保留上游的语言服务设置。
-vim.lsp.config("tsc", {
-  cmd = function(dispatchers, config)
-    local cmd = assert(node.typescript(config.root_dir), "TypeScript 7+ required")
-    return vim.lsp.rpc.start({ cmd, "--lsp", "--stdio" }, dispatchers)
-  end,
-})
-
 -- 只让 vtsls 处理 Vue 组件中的脚本，普通 JS / TS 继续使用 tsc。
 vim.lsp.config("vtsls", {
   filetypes = { "vue" },
@@ -85,6 +78,15 @@ vim.lsp.config("vtsls", {
   end,
 })
 
+-- 启动和附着都从同一份预设读取角色和工作区。未选中的服务不接管当前文件。
+local function selection(buf, name)
+  local tools = vim.b[buf].language_tools
+  if not tools then return end
+  if tools.server == name then return "server", tools.root end
+  if tools.lint == name then return "lint", tools.lint_root end
+  if tools.extra and tools.extra[name] then return "extra", tools.extra[name] end
+end
+
 -- 全局启用的语言服务在每个缓冲区单独判断，避免一个项目改变其他项目的选择。
 local function restrict(name, spec)
   local config = vim.lsp.config[name]
@@ -97,24 +99,16 @@ local function restrict(name, spec)
         rangeFormatting = { dynamicRegistration = false },
       },
     },
-    root_dir = function(buf, on_dir)
-      local tools = vim.b[buf].language_tools or {}
-      local extra = (tools.extra or {})[name]
-      if tools.server ~= name and tools.lint ~= name and not extra then return end
-      -- 两个包可能先后装好。后一个启用时 Neovim 会重新检查已打开的缓冲区。
-      if name == "vue_ls" and vim.fn.executable "vtsls" == 0 then return end
-      if name == "vtsls" and vim.fn.executable "vue-language-server" == 0 then return end
-      if spec.requires and vim.fn.executable(spec.requires) == 0 then return end
-      if extra then return on_dir(extra) end
-      if tools.lint == name and tools.lint_root then return on_dir(tools.lint_root) end
-      if name == "tsc" and not node.typescript(tools.root) then return end
-      if tools.server == name and tools.root then return on_dir(tools.root) end
-      if spec.project_bin then return on_dir(node.root(buf, config.root_markers)) end
-      -- 保留上游的项目识别、版本检查和工作区复用逻辑。
-      if type(config.root_dir) == "function" then return config.root_dir(buf, on_dir) end
-      on_dir(
-        vim.fs.root(buf, config.root_markers) or vim.fs.dirname(vim.api.nvim_buf_get_name(buf))
-      )
+    root_dir = function(buf)
+      local role, root = selection(buf, name)
+      if not role then return end
+      -- Vue 两个包可以分别安装，等另一个可执行文件也到位再启动。
+      local required = spec.requires or spec.companion
+      if required and vim.fn.executable(required) == 0 then return end
+      if not root and spec.project_bin then root = node.root(buf, config.root_markers) end
+      -- 没有预设工作区时保留上游的项目识别逻辑。
+      root = root or config.root_dir or vim.fs.root(buf, config.root_markers)
+      start(buf, name, root or vim.fs.dirname(vim.api.nvim_buf_get_name(buf)), spec)
     end,
   })
 end
@@ -127,17 +121,14 @@ vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(event)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
     if not client then return end
-    local tools = vim.b[event.buf].language_tools or {}
-    if client.name == tools.lint then client.server_capabilities.hoverProvider = false end
+    local role = selection(event.buf, client.name)
+    local caps = client.server_capabilities
+    if role == "lint" then caps.hoverProvider = false end
     -- HTML 等服务可能同时处理有、无 Prettier 配置的子目录，由 :Format 逐文件选择。
     local spec = servers[client.name]
-    if
-      client.name == tools.lint
-      or (tools.extra or {})[client.name]
-      or (spec and spec.external_format)
-    then
-      client.server_capabilities.documentFormattingProvider = false
-      client.server_capabilities.documentRangeFormattingProvider = false
+    if role == "lint" or role == "extra" or (spec and spec.external_format) then
+      caps.documentFormattingProvider = false
+      caps.documentRangeFormattingProvider = false
     end
   end,
 })

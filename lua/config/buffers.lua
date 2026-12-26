@@ -36,8 +36,8 @@ map("n", "<S-Tab>", function() vim.cmd.bprevious { count = vim.v.count1 } end, "
 -- 显式区分 Ctrl-I 和 Tab，让支持独立按键编码的终端保留跳转历史前进功能。
 map("n", "<C-i>", "<C-i>", "Jump forward")
 
--- 用原生 Ctrl-^ 在最近两个缓冲区间切换。若想恢复 Space k，取消下一行的注释即可。
--- map("n", "<leader>k", "<C-^>", "Alternate buffer")
+-- 复用原生 Ctrl-^，在当前窗口最近使用的两个缓冲区间来回切换。
+map("n", "<leader>k", "<C-^>", "Alternate buffer")
 
 -- 单独关闭时，各窗口优先返回自己的上一个文件，否则选最近使用的缓冲区。
 local function previous(win, buf)
