@@ -3,18 +3,6 @@ local api, fs = vim.api, vim.fs
 local feedback = require "ui.feedback"
 local M = {}
 
-function M.root()
-  -- 与下方已打开文档的路径保持一致，避免 /var 和 /private/var 等别名漏配。
-  local dir = fs.dirname(api.nvim_buf_get_name(0))
-  return fs.root(dir, ".git") or dir
-end
-
--- 只比较已解析的实际路径；文件名中的 $HOME 等是字面量。
-function M.contains(root, file)
-  local base = fs.normalize(root, { plain = true })
-  return vim.startswith(fs.normalize(file, { plain = true }), fs.joinpath(base, "/"))
-end
-
 -- 已打开的文档使用缓冲区内容，其他文档直接读取，不打开窗口或触发语言服务。
 function M.read(path, buf)
   local lines = buf and api.nvim_buf_get_lines(buf, 0, -1, false) or vim.fn.readfile(path)
@@ -35,7 +23,7 @@ function M.parse(text)
 end
 
 -- rg 按字面量筛候选文件，遵守忽略规则。文件名以 NUL 分隔，支持空格和中文。
-local function files_for(needle, ready, check_saved)
+local function files_for(needle, ready)
   local source = api.nvim_get_current_buf()
   if api.nvim_buf_get_name(source) == "" or vim.bo.buftype ~= "" then
     return vim.notify "Open a local Markdown file first"
@@ -43,7 +31,8 @@ local function files_for(needle, ready, check_saved)
   if vim.fn.executable "rg" == 0 then
     return vim.notify("Project search requires ripgrep", vim.log.levels.WARN)
   end
-  local root = M.root()
+  local dir = fs.dirname(api.nvim_buf_get_name(source))
+  local root = fs.root(dir, ".git") or dir
   local task = feedback.start "Scanning Markdown files"
   local cmd = {
     "rg",
@@ -85,10 +74,10 @@ local function files_for(needle, ready, check_saved)
         local path = api.nvim_buf_get_name(buf)
         if files[path] ~= nil then
           files[path] = buf
-        elseif path ~= "" and (check_saved or vim.bo[buf].modified) and fs.relpath(root, path) then
+        elseif path ~= "" and vim.bo[buf].modified and fs.relpath(root, path) then
           local _, _, code = vim.uv.fs_lstat(path)
           if code == "ENOENT" then
-            -- 新文档还没有磁盘条目，仅使用内存内容，改名时仍要求先保存。
+            -- 新文档还没有磁盘条目，仅使用内存内容。
             files[path] = buf
           else
             missing[path] = buf
@@ -97,17 +86,12 @@ local function files_for(needle, ready, check_saved)
       end
     end
     local function merge(allowed)
-      local skipped = {}
       for path, buf in pairs(missing) do
-        if allowed[path] ~= nil then
-          files[path] = buf
-        else
-          table.insert(skipped, path)
-        end
+        if allowed[path] ~= nil then files[path] = buf end
       end
       local paths = vim.tbl_keys(files)
       table.sort(paths)
-      ready(root, paths, files, task, skipped)
+      ready(root, paths, files, task)
     end
     -- 内容筛选可能漏掉只在内存里新增的匹配。只有需要时才询问 rg 哪些文件允许扫描。
     if needle and next(missing) then return search({ "--files", "." }, merge) end
@@ -152,9 +136,9 @@ function M.pick(title, needle, collect)
 end
 
 -- 完整扫描结束后才执行后续操作，切到别的文档后不弹出旧的结果。
-function M.scan(needle, visit, finish, check_saved)
+function M.scan(needle, visit, finish)
   local source = api.nvim_get_current_buf()
-  files_for(needle, function(root, paths, files, task, skipped)
+  files_for(needle, function(root, paths, files, task)
     local i = 1
     local function batch()
       if api.nvim_get_current_buf() ~= source then return feedback.dismiss(task) end
@@ -163,19 +147,8 @@ function M.scan(needle, visit, finish, check_saved)
         local path = paths[i]
         local buf = files[path] or nil
         local ok, err = pcall(function()
-          -- 确认期间即使只改了 BOM 或末尾换行，规范化后的正文也可能完全相同。
-          local original = check_saved and vim.uv.fs_lstat(path) or nil
           local text = M.read(path, buf)
-          if text:find(needle, 1, true) then
-            visit { path = path, buf = buf, text = text, original = original }
-          end
-          -- 改名时也检查磁盘版本，防止未保存的删除操作或外部修改掩盖旧引用。
-          if check_saved and buf and vim.fn.filereadable(path) == 1 then
-            local disk = M.read(path)
-            if disk ~= text and disk:find(needle, 1, true) then
-              visit { path = path, buf = buf, text = disk, stale = true }
-            end
-          end
+          if text:find(needle, 1, true) then visit { path = path, buf = buf, text = text } end
         end)
         if not ok then
           feedback.dismiss(task)
@@ -185,10 +158,10 @@ function M.scan(needle, visit, finish, check_saved)
         if vim.uv.hrtime() - start > 8000000 then return vim.schedule(batch) end
       end
       feedback.dismiss(task)
-      finish(root, skipped)
+      finish(root)
     end
     batch()
-  end, check_saved)
+  end)
 end
 
 return M

@@ -77,17 +77,10 @@ bind(
   "Move section up"
 )
 
--- 重命名时核对项目内的 Markdown 引用，未引用的图片只提供预览。
-bind(
-  "n",
-  "<leader>mr",
-  function() require("languages.markdown_assets").rename() end,
-  "Rename image and update links"
-)
 bind(
   "n",
   "<leader>mu",
-  function() require("languages.markdown_assets").unused() end,
+  function() require "languages.markdown_assets"() end,
   "Find unreferenced images"
 )
 

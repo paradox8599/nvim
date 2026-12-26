@@ -3,31 +3,30 @@ local fs = vim.fs
 local M = { formatters = { "prettier", "biome" } }
 
 -- 同层按命令顺序选择。项目内都不合适才查 PATH，兼容 worktree 中的 .git 文件。
-local function find(buf, names, accept)
-  local function search(dir)
+local function find(dir, names, accept)
+  while true do
     for _, name in ipairs(names) do
       -- 由 Neovim 解析系统可执行文件后缀，包括 Windows 的 .cmd 和 .exe。
       local cmd = dir and fs.joinpath(dir, "node_modules", ".bin", name) or name
       local path = vim.fn.exepath(cmd)
-      if path ~= "" and (not accept or accept(path)) then return path, name end
+      if path ~= "" and (not accept or accept(path)) then return path, name, dir end
     end
+    if not dir then return end
+    local parent = fs.dirname(dir)
+    -- 到达仓库或文件系统根目录后，最后查一次 PATH。
+    dir = parent ~= dir and not vim.uv.fs_stat(fs.joinpath(dir, ".git")) and parent or nil
   end
-  for dir in fs.parents(vim.api.nvim_buf_get_name(buf)) do
-    local path, name = search(dir)
-    if path then return path, name, dir end
-    if vim.uv.fs_stat(fs.joinpath(dir, ".git")) then break end
-  end
-  return search()
 end
 
 -- Conform 需要保留缺失的命令名，以便报告工具不可用。
 function M.command(buf, name)
-  local path, _, dir = find(buf, { name })
+  local path, _, dir = find(fs.dirname(vim.api.nvim_buf_get_name(buf)), { name })
   return dir and path or name
 end
 
 -- 上游预设可能优先匹配外层的 package.json。工作区不能越过更近的仓库根目录。
-function M.root(buf, markers)
+function M.root(buf, name)
+  local markers = vim.lsp.config[name].root_markers
   local repo = fs.root(buf, ".git")
   local root = markers and fs.root(buf, markers)
   if repo and (not root or not fs.relpath(repo, root)) then return repo end
@@ -57,20 +56,20 @@ local function supports_lsp(path)
   return valid
 end
 
--- 安装检查和实际启动共用命令及参数。工作区由预设或上游标记决定，与命令位置无关。
-function M.server(buf, name, spec)
+-- 同一工作区复用同名服务，从根目录找命令，避免打开文件的顺序决定版本。
+function M.server(root, name, spec)
   if name == "tsc" then
-    local path = find(buf, { "tsc", "tsgo" }, supports_lsp)
+    local path = find(root, { "tsc", "tsgo" }, supports_lsp)
     if path then return { path, "--lsp", "--stdio" } end
     return
   end
   if name == "oxlint" then
-    local path, cmd = find(buf, { "oxlint", "vp" })
+    local path, cmd = find(root, { "oxlint", "vp" })
     if cmd == "vp" then return { path, "lint", "--lsp" } end
     if path then return { path, "--lsp" } end
     return
   end
-  local path = find(buf, { spec.cmd or spec.package or name })
+  local path = find(root, { spec.cmd or spec.package or name })
   if path then return { path, name == "biome" and "lsp-proxy" or "--stdio" } end
 end
 

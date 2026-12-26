@@ -1,6 +1,6 @@
 -- 预设管理的语言服务。默认包名与服务名相同，命令名默认与包名相同。
 -- requires 是安装前提；companion 可以并行安装，只在启动时检查。
--- project_bin 从文件向上查找 node_modules/.bin；external_format 表示始终由预设接管格式化。
+-- project_bin 从工作区根目录向上查找 node_modules/.bin；external_format 表示由预设接管格式化。
 return {
   -- Lua 和 Python。
   lua_ls = { package = "lua-language-server", external_format = true },

@@ -174,19 +174,12 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | `Space mh` / `Space ml` / `Space mj` / `Space mk` | 整节提升、降级、下移、上移 |
 | `ih` / `ah`、`ic` / `ac` | 章节或代码块文本对象。例如 `vih` 选章节正文，`vac` 连代码围栏一起选 |
 | `Space mp` / `Space mi` | 粘贴截图到文档旁的 `assets/` 并插入链接 / 预览本地图片 |
-| `Space mr` / `Space mu` | 重命名图片并在确认后**写入列出的引用文档** / 预览未发现引用的图片 |
+| `Space mu` | 预览文档旁 `assets/` 中未找到 Markdown 引用的图片 |
 | `Space mw` | 字数与阅读时间 |
 | 选中后 `Space mb` / `mi` / `ms` / `mc` / `ml` | 依次为粗体、斜体、删除线、行内代码、用剪贴板网址创建链接。每组都以空格开头 |
 
 项目扫描从 Git 根目录开始，仓库外从当前文档目录开始。已保存的文件遵守忽略规则，
-即使已打开也一样。扫描会读取未保存的编辑，图片改名前需要先保存涉及的文档。
-
-`Space mr` 只更新确认列表里的文档。忽略文件和项目外的引用不会更新，
-不确定时可选择保留旧图。如果有打开的文档被排除，或扫描到路径中含有 `&#46;` 等
-字符引用的本地链接，继续操作会保留旧图，含字符引用的路径不改写。
-图片或待写入的文档有多个硬链接时会停止改名。
-批量写入中途失败时，按 `Space fn` 查看已保存的文件和原文备份路径。
-临时备份可能被系统清理，请及时对比恢复。
+即使已打开也一样。扫描会读取未保存的编辑。`Space mu` 只提供预览，不会删除图片。
 
 ### 代码与 Git
 
@@ -215,7 +208,7 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | Markdown | 默认 rumdl。最近的配置优先，同目录按 rumdl、mdformat、Prettier 排序。手动查链接仍用 rumdl |
 | Lua | LuaLS 提供语言服务，StyLua 格式化 |
 | Python | 默认 ty 做类型分析，Ruff 检查和格式化。识别 BasedPyright、Pyrefly、Pyright 和 Black 的项目配置 |
-| JS、TS、JSX、TSX | 从文件所在目录向上选择最近的 TypeScript 7+，再查 PATH。默认 Prettier，检查按项目选 Biome、Oxlint 或 ESLint。仅有 `deno.lock` 也能识别 Deno 项目 |
+| JS、TS、JSX、TSX | 从锁文件目录（没有则用仓库根目录）向上查找 TypeScript 7+，再查 PATH。默认 Prettier，检查按项目选 Biome、Oxlint 或 ESLint。仅有 `deno.lock` 也能识别 Deno 项目 |
 | Vue、Svelte、Astro | 识别框架依赖或配置后才启动对应服务。Vue 额外用 vtsls 支持脚本；识别到 Tailwind 时再加载对应服务 |
 | HTML、CSS、SCSS、Less、GraphQL | HTML 和样式文件有对应语言服务；GraphQL 只按项目选 Web 工具。SCSS、Less 不交给 Biome |
 | JSON、JSONC、YAML | jsonls / yamlls 提供结构补全和校验。JSON 按 Web 配置选格式化器，YAML 仅在项目指定 Prettier 时格式化 |
@@ -223,6 +216,8 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 | Dockerfile、Compose | 分别使用 Dockerfile 和 Compose 服务；Compose 沿用 YAML 格式化规则 |
 | Rust、Go、C/C++ | 识别到项目标记才启动 rust-analyzer、gopls 或 clangd。Rust 和 Go 还需系统提供 `cargo` 和 `go` |
 | Nix | 由 Nix 环境提供 `nixd` |
+
+同一工作区的同名 Node 语言服务共用一个进程，从工作区根目录向上找命令。子包若共用工作区，只装在子包内的语言服务器不会被选中。格式化器仍从当前文件所在目录向上查找。
 
 **Prettier 和 Biome**：离文件更近的配置优先，同目录优先 Biome。若 Biome 关闭了格式化且有 Prettier 配置，则由 Prettier 格式化，Biome 仍可负责检查。
 
@@ -270,17 +265,13 @@ C 编译器可选 Clang 或 GCC。macOS 可安装 Xcode Command Line Tools；Win
 
 ### 回归测试
 
-在仓库根目录运行，使用临时文件和本地模拟语言服务。Markdown 测试需要
-`markdown` 和 `markdown_inline` 解析器，图片测试还需要 `rg`。
-Node 测试使用 POSIX Shell 模拟不同版本的可执行文件。
+在仓库根目录运行。两项检查使用临时文件和本地模拟语言服务。
 
 ```sh
-(
-  for test in tests/*.lua; do
-    nvim -u NONE -i NONE -n --headless -l "$test" || exit 1
-  done
-)
+nvim -u NONE -i NONE -n --headless -l tests/rename.lua
+nvim -u NONE -i NONE -n --headless -l tests/lsp.lua
 ```
 
-升级 Neovim 后建议先运行 `tests/lsp.lua`。它检查重新连接后是否仍同步编辑，以及改名后保存、
-重载时使用的文件路径。针对 0.13.0 的兼容处理集中在 [documents.lua](lua/languages/documents.lua)。
+- `rename.lua`：改名时保留原文件字节，遇到外部修改或回滚时不覆盖已有文件。
+- `lsp.lua`：升级 Neovim 后检查重连时的编辑同步，以及改名后保存、重载时使用的文件路径。
+  针对 0.13.0 的兼容处理集中在 [documents.lua](lua/languages/documents.lua)。

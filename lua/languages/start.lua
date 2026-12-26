@@ -3,32 +3,6 @@
 local api = vim.api
 local documents = require "languages.documents"
 
--- 同一工作区内的子包可以使用各自版本的工具。:lsp restart 不传 reuse_client，
--- 直接比较待启动的 config.name 和活动的 client.name，因此两者要分开。
-local function same_command(client, config)
-  return client.config.name == config.name
-    and not client:is_stopped()
-    and client.root_dir == config.root_dir
-end
-
-local function project_command(config, cmd)
-  local name, before_init = config.name, config.before_init
-  config.name = name .. "@" .. cmd[1]
-  config.cmd = cmd
-  config.reuse_client = same_command
-  config.before_init = function(params, cfg)
-    -- 此时客户端已注册，尚未附着。按名查询、禁用和重新选择预设仍使用服务名。
-    for _, client in ipairs(vim.lsp.get_clients { name = cfg.name, _uninitialized = true }) do
-      if client.config == cfg then client.name = name end
-    end
-    if before_init then
-      before_init(params, cfg)
-      -- 进程已经启动。ESLint 的 PnP 回调会改写 cmd，重启仍应使用实际启动命令。
-      cfg.cmd = cmd
-    end
-  end
-end
-
 return function(buf, name, root, spec)
   local path, ft = api.nvim_buf_get_name(buf), vim.bo[buf].filetype
   local function current()
@@ -49,9 +23,17 @@ return function(buf, name, root, spec)
     local config = vim.deepcopy(vim.lsp.config[name])
     config.root_dir = dir
     if spec and spec.project_bin then
-      local cmd = require("languages.node").server(buf, name, spec)
+      local cmd = require("languages.node").server(dir, name, spec)
       if not cmd or not current() then return end
-      project_command(config, cmd)
+      config.cmd = cmd
+      -- ESLint 的 PnP 回调会在进程启动后改写命令。重启时仍用原命令。
+      local init = config.before_init
+      if name == "eslint" and init then
+        config.before_init = function(params, cfg)
+          init(params, cfg)
+          cfg.cmd = cmd
+        end
+      end
     end
     local id = vim.lsp.start(config, { bufnr = buf, reuse_client = config.reuse_client })
     -- 握手中也可能改名或关闭服务。此时原生监听已注册，LspAttach 还没触发。

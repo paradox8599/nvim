@@ -105,7 +105,7 @@ local function restrict(name, spec)
       -- Vue 两个包可以分别安装，等另一个可执行文件也到位再启动。
       local required = spec.requires or spec.companion
       if required and vim.fn.executable(required) == 0 then return end
-      if not root and spec.project_bin then root = node.root(buf, config.root_markers) end
+      if not root and spec.project_bin then root = node.root(buf, name) end
       -- 没有预设工作区时保留上游的项目识别逻辑。
       root = root or config.root_dir or vim.fs.root(buf, config.root_markers)
       start(buf, name, root or vim.fs.dirname(vim.api.nvim_buf_get_name(buf)), spec)

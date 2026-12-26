@@ -94,7 +94,7 @@ local function available(buf, name, spec, root)
     local sdk = require("lspconfig.util").get_typescript_server_path(root)
     if sdk == "" or not vim.uv.fs_stat(vim.fs.joinpath(sdk, "typescript.js")) then return false end
   end
-  if spec.project_bin then return node.server(buf, name, spec) ~= nil end
+  if spec.project_bin then return node.server(root or node.root(buf, name), name, spec) ~= nil end
   return vim.fn.executable(spec.cmd or spec.package or name) == 1
 end
 
