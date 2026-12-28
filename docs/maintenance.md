@@ -45,7 +45,7 @@ lua/
 在仓库根目录运行。两项回归测试使用临时文件和本地模拟语言服务。
 
 ```sh
-stylua --check --verify init.lua lua after tests
+stylua --check --verify init.lua lua after tests yazi
 nvim -u NONE -i NONE -n --headless -l tests/rename.lua
 nvim -u NONE -i NONE -n --headless -l tests/lsp.lua
 ```
@@ -55,3 +55,13 @@ nvim -u NONE -i NONE -n --headless -l tests/lsp.lua
 - [rename.lua](../tests/rename.lua) 检查改名时保留原文件字节，以及外部修改与回滚时的覆盖保护。
 - [lsp.lua](../tests/lsp.lua) 检查重连时的编辑同步、改名后保存和重载的路径。
   升级 Neovim 时也请复核 [documents.lua](../lua/languages/documents.lua) 中针对 0.13.0 的兼容处理。
+
+已安装 Snacks、Yazi 和 ImageMagick 时，可额外检查图片切换、浮窗复用和退出清理：
+
+```sh
+nvim -u NONE -i NONE -n --headless -l tests/yazi.lua
+```
+
+[图片测试](../tests/yazi.lua)使用真实的 Yazi 和模拟的图形终端。
+已验证 Yazi 26.9.1 和 Neovim 0.13.0。升级后也请在终端按 `Space tw`，
+检查缩放窗口和打开 `Tab` 信息框时的图片位置。

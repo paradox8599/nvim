@@ -6,7 +6,9 @@ local function toggle(cmd)
   if vim.fn.executable(cmd) == 0 then
     return vim.notify(cmd .. " not found in PATH", vim.log.levels.WARN)
   end
-  require("plugins.snacks").terminal.toggle { cmd }
+  local terminal = require("plugins.snacks").terminal
+  if cmd == "yazi" then return require("integrations.yazi").toggle(terminal) end
+  terminal.toggle { cmd }
 end
 
 -- 从当前工作目录启动 Yazi 文件管理器。

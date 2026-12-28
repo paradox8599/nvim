@@ -1,0 +1,3 @@
+# 仅由 Neovim 的 Space tw 使用，其他文件沿用 Yazi 的内置预览器。
+[plugin]
+prepend_previewers = [{ mime = "image/*", run = "nvim-image" }]

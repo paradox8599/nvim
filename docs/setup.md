@@ -82,6 +82,19 @@ Windows 使用 MSVC 时请从开发者终端启动，确保能找到 `cl`。
 预览非 PNG 图片建议安装 ImageMagick，Windows 请确认能调用 `magick`。
 链接补全使用 `assets/shot.png` 这样的相对路径。
 
+### Yazi 图片预览
+
+`Space tw` 在当前窗口的工作目录打开 Yazi。按 `j` / `k` 切换预览，按 `q` 返回。
+图片只在 Neovim 浮窗内显示，其他 Herdr 面板保持可见。
+
+图片预览需要支持 Kitty 图形协议的终端和 ImageMagick（`magick`）。
+Yazi 生成最长边不超过 640 像素的缩略图，Neovim 负责显示。动图只显示首帧。
+在 WezTerm 中新连接 Herdr 时，第一张图片可能需要等约 3 秒。
+
+只有 `Space tw` 会加载[专用预览器](../yazi/plugins/nvim-image.yazi/main.lua)。
+如果已有 Yazi 配置目录、设置了 `YAZI_CONFIG_HOME` 或缺少上述依赖，
+Yazi 会沿用原有预览方式，可安装 `chafa` 显示字符缩略图。
+
 ## 依赖版本检查
 
 手动安装 [deps-lsp][deps] 到 `PATH`，已验证 8.0.0。
