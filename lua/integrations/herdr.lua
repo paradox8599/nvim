@@ -1,30 +1,39 @@
 -- Herdr 面板导航。Herdr 负责把按键转发给 Neovim，这里负责决定何时切出编辑器。
 
 local map = require "lib.map"
+local pane = vim.env.HERDR_PANE_ID
+local in_herdr = pane and pane ~= ""
 
--- 优先切换 Neovim 分屏，窗口没有变化时再尝试切到相邻的 Herdr 面板。
-local function focus(key, direction)
-  local before = vim.api.nvim_get_current_win()
-  vim.cmd.wincmd(key)
-  if vim.api.nvim_get_current_win() ~= before then return end
-
-  -- 在 Herdr 外启动时，只使用 Neovim 自己的分屏导航。
-  local pane = vim.env.HERDR_PANE_ID
-  if not pane or pane == "" then return end
-
+local function focus_pane(direction)
   -- 优先使用当前 Herdr 会话提供的程序路径，未指定时再从 PATH 查找。
   local bin = vim.env.HERDR_BIN_PATH
   if not bin or bin == "" then bin = "herdr" end
-  if vim.fn.executable(bin) == 0 then return end
+  if vim.fn.executable(bin) == 0 then return false end
 
-  -- 从当前面板向指定方向移动，最外侧不环绕。设置 300 毫秒超时，避免长时间等待。
-  vim
-    .system({ bin, "pane", "focus", "--pane", pane, "--direction", direction }, { timeout = 300 })
-    :wait()
+  -- 没有相邻面板时命令也会成功，需检查焦点是否真的移动。
+  local cmd = { bin, "pane", "focus", "--pane", pane, "--direction", direction }
+  local result = vim.system(cmd, { timeout = 300 }):wait()
+  if result.code ~= 0 then return false end
+  local ok, data = pcall(vim.json.decode, result.stdout)
+  return ok and vim.tbl_get(data, "result", "focus", "changed") == true
 end
 
--- 普通模式下用 Ctrl-h/j/k/l 向左、下、上、右移动焦点。
 local directions = { h = "left", j = "down", k = "up", l = "right" }
 for key, direction in pairs(directions) do
-  map("n", "<C-" .. key .. ">", function() focus(key, direction) end, "Focus " .. direction)
+  local lhs = "<C-" .. key .. ">"
+
+  -- 普通模式先切 Neovim 分屏，到边界再切 Herdr 面板。
+  map("n", lhs, function()
+    local before = vim.api.nvim_get_current_win()
+    vim.cmd.wincmd(key)
+    if in_herdr and vim.api.nvim_get_current_win() == before then focus_pane(direction) end
+  end, "Focus " .. direction)
+
+  -- 浮动终端直接切面板，保持终端输入模式。未切换时把原键交给终端程序。
+  if in_herdr then
+    map("t", lhs, function()
+      if vim.api.nvim_win_get_config(0).relative ~= "" and focus_pane(direction) then return "" end
+      return lhs
+    end, "Focus Herdr pane " .. direction, { expr = true })
+  end
 end
