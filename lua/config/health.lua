@@ -144,7 +144,7 @@ end
 local function terminals()
   health.start "Optional terminal tools"
   optional("lazygit", "Git UI (Space gg)", "Install lazygit.")
-  optional("yazi", "File manager (Space tw)", "Install yazi.")
+  optional("yazi", "File manager (Space tw / Space tW)", "Install yazi.")
   optional("lazydocker", "Containers (Space td)", "Install lazydocker and configure Docker.")
   optional("btm", "System monitor (Space tb)", "Install bottom.")
   if vim.env.HERDR_PANE_ID and vim.env.HERDR_PANE_ID ~= "" then

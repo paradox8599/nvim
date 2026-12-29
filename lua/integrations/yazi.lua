@@ -118,9 +118,9 @@ local function attach(buf, path, key)
   refresh()
 end
 
-function M.toggle(terminal)
+function M.toggle(terminal, dir)
   -- :cd / :lcd 后，Yazi 继承的 $PWD 仍可能指向启动 Neovim 时的目录。
-  local cmd = { "yazi", fn.getcwd(0) }
+  local cmd = { "yazi", dir or fn.getcwd(0) }
   if not enabled() then return terminal.toggle(cmd) end
   -- Snacks 的终端标识包含 env。重开隐藏浮窗时沿用原路径，按目录和计数隔离。
   local key = terminal.tid(cmd)
