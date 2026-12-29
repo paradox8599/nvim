@@ -27,8 +27,11 @@ end
 window_toggle("w", "wrap", "Line wrap")
 window_toggle("s", "spell", "Spell check")
 
--- Space q 或 Ctrl-q 关闭当前窗口，最后一个窗口关闭时退出 Neovim。矩形选择仍可用 Ctrl-v。
-map("n", { "<leader>q", "<C-q>" }, "<Cmd>confirm quit<CR>", "Quit window")
+-- Space gd 对比时从任一侧退出，其他窗口沿用原生退出确认。
+map("n", { "<leader>q", "<C-q>" }, function()
+  if vim.wo.diff and require("plugins.gitsigns").close_diff() then return end
+  vim.cmd "confirm quit"
+end, "Quit window or Git diff")
 -- Space Q 退出所有窗口，遇到未保存的修改时先询问。
 map("n", "<leader>Q", "<Cmd>confirm qall<CR>", "Quit Neovim")
 
