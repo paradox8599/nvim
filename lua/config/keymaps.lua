@@ -17,6 +17,7 @@ map("x", "<Tab>", ">gv", "Indent selection")
 map("x", "<S-Tab>", "<lt>gv", "Unindent selection")
 
 -- 只改变当前窗口中当前文件的显示，不影响其他分屏。
+---@param option "wrap"|"spell"
 local function window_toggle(key, option, label)
   map("n", "<leader>u" .. key, function()
     local win = vim.wo[0][0]
