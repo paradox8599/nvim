@@ -100,19 +100,15 @@ local function jump(state, step)
   end
 end
 
--- Git 状态徽标：字母表示改动类型，未保存编辑另用 。
--- 若换回旧版图标，将这组值替换为：
---   added = "", deleted = "", modified = "", renamed = "➜",
---   untracked = "★", ignored = "◌", conflict = ""
--- 旧版还显示 staged = "✓"、unstaged = "✗"，这里合并为每个文件一枚徽标。
+-- Git 状态图标表示改动类型，未保存编辑另用 。
 local git_symbols = {
-  added = "A",
-  deleted = "D",
-  modified = "M",
-  renamed = "R",
+  added = "",
+  deleted = "",
+  modified = "",
+  renamed = "➜",
   untracked = "?",
-  ignored = "I",
-  conflict = "!",
+  ignored = "◌",
+  conflict = "",
 }
 
 local git_highlights = {
@@ -125,7 +121,7 @@ local git_highlights = {
   conflict = "NeoTreeGitConflict",
 }
 
--- 工作区改动优先于暂存区改动，再映射为字母徽标的类别。
+-- 将 Git 状态码映射为改动类型。
 local function change_kind(code)
   if code == "D" then return "deleted" end
   if code == "R" then return "renamed" end
@@ -133,7 +129,7 @@ local function change_kind(code)
   return "modified"
 end
 
--- 每个节点只显示一枚状态徽标，暂存状态交给 Git 视图和 Gitsigns。
+-- 每个节点只显示一个 Git 图标，工作区改动优先于暂存区改动。
 local function git_status(config, node, state)
   if node.type == "message" then return {} end
   if node.type == "directory" and config.hide_when_expanded and node:is_expanded() then
