@@ -16,13 +16,10 @@ local function bind(modes, lhs, rhs, desc, expr)
 end
 
 -- o 在列表和引用下续写，其他位置保留原生行为。
-bind(
-  "n",
-  "o",
-  require("languages.markdown_list").below,
-  "Continue Markdown list or open line below",
-  true
-)
+local list = require "languages.markdown_list"
+bind("n", "o", list.below, "Continue Markdown list or open line below", true)
+bind("i", "<Tab>", function() list.tab(1) end, "Indent empty list item or Tab")
+bind("i", "<S-Tab>", function() list.tab(-1) end, "Unindent empty list item or Shift-Tab")
 -- 普通模式回车跟随链接。保留 gx、gf、gF 和插入模式的回车行为。
 local link = require "languages.markdown_link"
 bind("n", "<CR>", link.open, "Follow Markdown link or move down")

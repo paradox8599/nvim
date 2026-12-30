@@ -64,6 +64,7 @@ nvim
 
 ### Markdown
 
+- 插入模式下，在空列表项末尾按 `Tab` 增加一级缩进，按 `Shift-Tab` 减少一级缩进。
 - 普通模式下按 `Enter` 跟随链接，`Space mb` 查反向链接，`Space mc` 检查本地链接。
 - `Space mt` 查本文未完成的任务，`Space mT` 查整个项目。在任务框上按 `Ctrl-a` 切换勾选。
 - `Space mp` 粘贴截图并插入相对链接，`Space mi` 预览图片。
