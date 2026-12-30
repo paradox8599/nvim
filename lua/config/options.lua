@@ -48,6 +48,8 @@ vim.opt.expandtab = true
 vim.opt.tabstop = 2
 -- 取 0 让自动缩进和 >>、<< 的步长跟随 tabstop，默认每级 2 列。
 vim.opt.shiftwidth = 0
+-- Markdown 沿用全局缩进，关闭内置插件的 4 空格默认值。
+vim.g.markdown_recommended_style = 0
 
 -- 把撤销历史写入本机状态目录，重新打开文件后仍可用 u 撤销。
 vim.opt.undofile = true
